@@ -1,0 +1,6070 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, viewport-fit=cover"
+  >
+
+  <title>ОСНОВА | Будівництво приватних будинків під ключ</title>
+
+  <meta
+    name="description"
+    content="Будуємо приватні будинки у Києві та області. Від проєкту до ключів. Розрахуйте попередню вартість будівництва свого дому."
+  >
+
+  <meta name="theme-color" content="#191B18">
+
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="uk_UA">
+  <meta property="og:title" content="ОСНОВА. З першого каменя.">
+  <meta
+    property="og:description"
+    content="Сучасні приватні будинки під ключ у Києві та області. Розрахуйте вартість і термін будівництва."
+  >
+  <meta property="og:image" content="https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&amp;fit=crop&amp;w=2100&amp;q=82">
+  <meta property="og:image:width" content="2560">
+  <meta property="og:image:height" content="1440">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://images.unsplash.com">
+
+  <link
+    href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  >
+
+  <link
+    rel="preload"
+    as="image"
+    href="https://images.unsplash.com/photo-1787672358468-7c872a7f75eb?auto=format&amp;fit=crop&amp;w=2100&amp;q=82"
+    fetchpriority="high"
+  >
+
+  <link
+    rel="icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%23191b18'/%3E%3Cpath d='M8 39V16L24 8L40 16V39H33V20L24 16L15 20V39Z' fill='%23efeee9'/%3E%3C/svg%3E"
+  >
+
+  <style>
+    /* =========================================================
+       01. DESIGN SYSTEM
+    ========================================================= */
+
+    :root {
+      --ink: #191b18;
+      --dark: #20231f;
+      --dark-2: #292d27;
+      --paper: #f0efea;
+      --white: #faf9f5;
+      --concrete: #dfded6;
+      --sand: #e7e3d9;
+      --wood: #b28d70;
+      --accent: #d58a5d;
+      --accent-light: #e6a37a;
+      --accent-deep: #924927;
+      --muted: #62645c;
+      --light-muted: #b8bdb1;
+      --line: #cbc9c0;
+      --line-dark: #474b43;
+
+      --heading: "Manrope", Arial, sans-serif;
+      --body: "IBM Plex Sans", Arial, sans-serif;
+
+      --gutter: clamp(20px, 5.55vw, 104px);
+      --space: clamp(82px, 10.5vw, 180px);
+      --ease: cubic-bezier(.22, .72, .24, 1);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: 20px;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--body);
+      font-size: 16px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    body.locked {
+      overflow: hidden;
+    }
+
+    ::selection {
+      background: var(--accent-light);
+      color: var(--ink);
+    }
+
+    h1,
+    h2,
+    h3,
+    h4,
+    p,
+    ul,
+    ol,
+    figure,
+    blockquote,
+    fieldset,
+    address {
+      margin: 0;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4 {
+      font-family: var(--heading);
+      font-weight: 500;
+      letter-spacing: -.06em;
+      line-height: 1.06;
+    }
+
+    ul,
+    ol {
+      padding: 0;
+      list-style: none;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+    }
+
+    button {
+      padding: 0;
+      border: 0;
+      color: inherit;
+      background: none;
+      cursor: pointer;
+    }
+
+    button,
+    a,
+    input,
+    select {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    a,
+    button {
+      touch-action: manipulation;
+    }
+
+    img,
+    svg {
+      display: block;
+      max-width: 100%;
+    }
+
+    img {
+      object-fit: cover;
+    }
+
+    fieldset {
+      padding: 0;
+      min-width: 0;
+      border: 0;
+    }
+
+    address {
+      font-style: normal;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 5px;
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: 1920px;
+      margin-inline: auto;
+      padding-inline: var(--gutter);
+    }
+
+    .section {
+      padding-block: var(--space);
+    }
+
+    .dark {
+      color: var(--white);
+      background: var(--ink);
+    }
+
+    .technical {
+      font-family: var(--body);
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1.45;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .section-label {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 27px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1.4;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .section-label::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      flex: 0 0 7px;
+      background: var(--accent-deep);
+    }
+
+    .section-label span {
+      color: var(--accent-deep);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .dark .section-label {
+      color: var(--light-muted);
+    }
+
+    .dark .section-label::before {
+      background: var(--accent);
+    }
+
+    .dark .section-label span {
+      color: var(--accent-light);
+    }
+
+    .section-title {
+      font-size: clamp(39px, 5.75vw, 98px);
+      font-weight: 500;
+      line-height: 1.055;
+      letter-spacing: -.068em;
+    }
+
+    .section-head {
+      display: grid;
+      gap: 25px;
+      margin-bottom: clamp(40px, 5.8vw, 94px);
+    }
+
+    .section-head > p {
+      max-width: 410px;
+      color: var(--muted);
+      font-size: clamp(16px, 1.3vw, 20px);
+      line-height: 1.55;
+    }
+
+    .dark .section-head > p {
+      color: var(--light-muted);
+    }
+
+    .note {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .dark .note {
+      color: var(--light-muted);
+    }
+
+    .arrow {
+      width: 22px;
+      height: 22px;
+      flex: 0 0 22px;
+      transition: transform .35s var(--ease);
+    }
+
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      min-height: 58px;
+      padding: 16px 22px;
+      background: var(--ink);
+      color: var(--white);
+      font-size: 15px;
+      line-height: 1.3;
+      font-weight: 500;
+      text-align: left;
+      transition:
+        background .3s,
+        color .3s,
+        transform .2s,
+        border-color .3s;
+    }
+
+    .button:hover {
+      background: #383d35;
+    }
+
+    .button:hover .arrow,
+    .text-link:hover .arrow {
+      transform: translate(4px, -4px);
+    }
+
+    .button:active {
+      transform: scale(.98);
+    }
+
+    .button-accent {
+      background: var(--accent);
+      color: #211b16;
+    }
+
+    .button-accent:hover {
+      background: var(--accent-light);
+    }
+
+    .button-white {
+      background: var(--white);
+      color: var(--ink);
+    }
+
+    .button-white:hover {
+      background: var(--accent);
+    }
+
+    .button-outline {
+      background: transparent;
+      border: 1px solid rgba(255,255,255,.65);
+      color: var(--white);
+    }
+
+    .button-outline:hover {
+      background: var(--white);
+      border-color: var(--white);
+      color: var(--ink);
+    }
+
+    .text-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 15px;
+      padding-bottom: 7px;
+      border-bottom: 1px solid currentColor;
+      font-weight: 500;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      white-space: nowrap;
+      clip: rect(0,0,0,0);
+      clip-path: inset(50%);
+    }
+
+    .skip-link {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      z-index: 500;
+      padding: 13px 20px;
+      color: var(--ink);
+      background: var(--white);
+      transform: translateY(-170%);
+    }
+
+    .skip-link:focus {
+      transform: translateY(0);
+    }
+
+    /* =========================================================
+       02. LOGO AND HEADER
+    ========================================================= */
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+      font: 800 23px/1 var(--heading);
+      letter-spacing: -.065em;
+    }
+
+    .brand svg {
+      width: 33px;
+      height: 33px;
+    }
+
+    .site-header {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 15;
+      color: var(--white);
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      height: 77px;
+      border-bottom: 1px solid rgba(255,255,255,.35);
+    }
+
+    .desktop-nav,
+    .header-cta {
+      display: none;
+    }
+
+    .menu-button {
+      display: grid;
+      align-content: center;
+      justify-items: end;
+      gap: 7px;
+      width: 46px;
+      height: 46px;
+    }
+
+    .menu-button::before,
+    .menu-button::after {
+      content: "";
+      width: 28px;
+      height: 1px;
+      background: currentColor;
+    }
+
+    .menu-button::after {
+      width: 19px;
+    }
+
+    .icon-close {
+      display: grid;
+      place-items: center;
+      flex: 0 0 46px;
+      width: 46px;
+      height: 46px;
+      transition: transform .35s var(--ease);
+    }
+
+    .icon-close:hover {
+      transform: rotate(90deg);
+    }
+
+    .mobile-menu {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      max-width: none;
+      max-height: none;
+      margin: 0;
+      padding: 0 var(--gutter) 32px;
+      background: var(--ink);
+      color: var(--white);
+    }
+
+    .mobile-menu[open] {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .mobile-menu nav {
+      display: grid;
+      margin-block: auto;
+      padding-block: 30px;
+    }
+
+    .mobile-menu nav a {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 15px;
+      padding-block: 13px;
+      border-bottom: 1px solid var(--line-dark);
+      font: 500 clamp(25px, 6vw, 42px)/1.25 var(--heading);
+      letter-spacing: -.055em;
+    }
+
+    .mobile-menu nav small {
+      color: var(--accent);
+      font: 400 12px var(--body);
+    }
+
+    /* =========================================================
+       03. CINEMATIC SCROLL STORY
+    ========================================================= */
+
+    .story {
+      position: relative;
+      height: 570vh;
+      height: 570svh;
+      background: #272d24;
+      color: var(--white);
+    }
+
+    .scene {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      height: 100svh;
+      overflow: hidden;
+      isolation: isolate;
+      background: #333c31;
+    }
+
+    .scene-camera {
+      position: absolute;
+      z-index: -4;
+      inset: 0;
+      overflow: hidden;
+      transform-origin: 50% 52%;
+      will-change: transform;
+    }
+
+    .scene-frame {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      max-width: none;
+      height: 100%;
+      object-fit: cover;
+      object-position: 50% 53%;
+      opacity: 0;
+      user-select: none;
+      pointer-events: none;
+      backface-visibility: hidden;
+    }
+
+    .scene-frame:first-child {
+      opacity: 1;
+    }
+
+    .scene-frame.fallback {
+      filter: saturate(.67) brightness(.9);
+    }
+
+    .scene-shade {
+      position: absolute;
+      inset: 0;
+      z-index: -3;
+      pointer-events: none;
+      background:
+        linear-gradient(
+          180deg,
+          rgba(13,17,13,.64) 0%,
+          rgba(13,17,13,.2) 23%,
+          rgba(13,17,13,.09) 43%,
+          rgba(13,17,13,.58) 73%,
+          rgba(13,17,13,.9) 100%
+        ),
+        linear-gradient(
+          90deg,
+          rgba(13,17,13,.35),
+          transparent 90%
+        );
+    }
+
+    .scene-grain {
+      position: absolute;
+      z-index: -2;
+      inset: 0;
+      opacity: .12;
+      pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23fff' opacity='.2' filter='url(%23n)' d='M0 0h160v160H0z'/%3E%3C/svg%3E");
+    }
+
+    .scene-layout {
+      position: relative;
+      height: 100%;
+      max-width: 1920px;
+      margin-inline: auto;
+    }
+
+    .scene-location {
+      position: absolute;
+      top: 14%;
+      left: var(--gutter);
+      right: var(--gutter);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 15px;
+      color: #f0f1eb;
+      font-size: 10px;
+      letter-spacing: .1em;
+    }
+
+    .location-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .location-left::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      flex-shrink: 0;
+      background: var(--accent-light);
+    }
+
+    .location-right {
+      display: none;
+      text-align: right;
+    }
+
+    .scene-dimension {
+      display: none;
+      position: absolute;
+      right: var(--gutter);
+      top: 40%;
+      width: 35px;
+      height: 145px;
+      color: rgba(255,255,255,.78);
+    }
+
+    .scene-dimension svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    .scene-copy {
+      position: absolute;
+      z-index: 3;
+      bottom: 21%;
+      left: var(--gutter);
+      right: var(--gutter);
+      will-change: opacity, transform;
+    }
+
+    .scene-number {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 17px;
+      color: #e2e6dc;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .scene-number strong {
+      color: #ffc49b;
+      font-weight: 500;
+    }
+
+    .scene-number::after {
+      content: "";
+      width: 42px;
+      height: 1px;
+      margin-left: 2px;
+      background: rgba(255,255,255,.7);
+    }
+
+    .scene-title {
+      max-width: 1050px;
+      font-size: clamp(51px, 12.4vw, 85px);
+      font-weight: 500;
+      line-height: .99;
+      letter-spacing: -.078em;
+      overflow-wrap: normal;
+    }
+
+    .scene-title .accent-dot {
+      color: var(--accent-light);
+    }
+
+    .scene-title.final {
+      font-size: clamp(66px, 17.7vw, 290px);
+      font-weight: 700;
+      line-height: .95;
+      letter-spacing: -.085em;
+    }
+
+    .scene-details {
+      display: grid;
+      gap: 7px;
+      margin-top: 19px;
+      max-width: 440px;
+    }
+
+    .scene-details p {
+      color: #f2f3ed;
+      font-size: 15px;
+      line-height: 1.45;
+    }
+
+    .scene-duration {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      color: #f3c5a5;
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .scene-duration::before {
+      content: "";
+      width: 17px;
+      height: 1px;
+      background: currentColor;
+    }
+
+    .scene-final-cta {
+      margin-top: 18px;
+      min-height: 52px;
+      padding: 14px 18px;
+    }
+
+    .scene-bottom {
+      position: absolute;
+      z-index: 5;
+      left: var(--gutter);
+      right: var(--gutter);
+      bottom: max(23px, 4%);
+    }
+
+    .scene-scroll {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 15px;
+      margin-bottom: 18px;
+      color: #e1e5da;
+      font-size: 10px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .scroll-prompt {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+
+    .scroll-prompt svg {
+      width: 15px;
+      height: 21px;
+      animation: scrollArrow 2.2s infinite;
+    }
+
+    @keyframes scrollArrow {
+      0%,100% {
+        transform: translateY(-2px);
+      }
+
+      50% {
+        transform: translateY(4px);
+      }
+    }
+
+    .scene-progress-text {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .timeline {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .timeline button {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      min-height: 42px;
+      padding-top: 10px;
+      color: #c6cbc0;
+      text-align: left;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+      transition: color .25s;
+    }
+
+    .timeline button::before,
+    .timeline button::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 1px;
+      background: rgba(255,255,255,.43);
+    }
+
+    .timeline button::after {
+      height: 2px;
+      background: var(--accent-light);
+      transform: scaleX(var(--progress, 0));
+      transform-origin: left;
+    }
+
+    .timeline button:hover,
+    .timeline button[aria-current="step"] {
+      color: #fff;
+    }
+
+    .timeline button[aria-current="step"] .timeline-index {
+      color: #ffc49b;
+    }
+
+    .timeline-name {
+      display: none;
+    }
+
+    .scene-fallback-label {
+      position: absolute;
+      top: 20%;
+      left: var(--gutter);
+      z-index: 2;
+      max-width: 270px;
+      color: #f1f1e9;
+      font-size: 11px;
+    }
+
+    .scene-fallback-label:not([hidden]) {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .scene-fallback-label::before {
+      content: "";
+      width: 5px;
+      height: 5px;
+      flex: 0 0 5px;
+      background: var(--accent-light);
+    }
+
+    /* =========================================================
+       04. INTRODUCTION AND FACTS
+    ========================================================= */
+
+    .about {
+      padding-top: var(--space);
+      padding-bottom: clamp(65px, 8vw, 135px);
+    }
+
+    .about-lead {
+      display: grid;
+      gap: 24px;
+      margin-bottom: clamp(58px, 8vw, 125px);
+    }
+
+    .about-lead h2 {
+      font-size: clamp(33px, 4.6vw, 77px);
+      line-height: 1.13;
+    }
+
+    .about-lead h2 span {
+      color: #797e72;
+    }
+
+    .about-side {
+      max-width: 370px;
+    }
+
+    .about-side p {
+      color: var(--muted);
+      font-size: 17px;
+    }
+
+    .about-side .text-link {
+      margin-top: 23px;
+      font-size: 15px;
+    }
+
+    .facts-caption {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 19px;
+    }
+
+    .facts-caption .technical {
+      color: var(--muted);
+    }
+
+    .facts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-top: 1px solid var(--line);
+    }
+
+    .fact {
+      min-width: 0;
+      padding: 24px 12px 28px 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .fact:nth-child(even) {
+      padding-left: 17px;
+      border-left: 1px solid var(--line);
+    }
+
+    .fact strong {
+      display: block;
+      font: 500 clamp(47px, 7vw, 112px)/1 var(--heading);
+      letter-spacing: -.08em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .fact strong small {
+      font: 400 .41em var(--body);
+      letter-spacing: -.03em;
+    }
+
+    .fact p {
+      max-width: 200px;
+      margin-top: 16px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.4;
+    }
+
+    /* =========================================================
+       05. PACKAGE COMPARISON
+    ========================================================= */
+
+    .packages {
+      background: var(--white);
+    }
+
+    .comparison {
+      width: 100%;
+      table-layout: fixed;
+      border-collapse: collapse;
+      border-top: 1px solid var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .comparison col:first-child {
+      width: 31%;
+    }
+
+    .comparison th,
+    .comparison td {
+      padding: 15px 4px;
+      vertical-align: middle;
+      border-bottom: 1px solid var(--line);
+      text-align: center;
+      font-size: 12px;
+      line-height: 1.35;
+      font-weight: 400;
+      overflow-wrap: anywhere;
+    }
+
+    .comparison th:first-child {
+      padding-left: 0;
+      padding-right: 7px;
+      color: var(--muted);
+      text-align: left;
+    }
+
+    .comparison thead th {
+      vertical-align: bottom;
+      padding-top: 24px;
+      padding-bottom: 23px;
+    }
+
+    .comparison .package-name {
+      font-family: var(--heading);
+      font-size: clamp(13px, 2vw, 33px);
+      line-height: 1.18;
+      font-weight: 600;
+      letter-spacing: -.045em;
+    }
+
+    .package-index {
+      display: block;
+      margin-bottom: 13px;
+      color: var(--accent-deep);
+      font: 400 11px var(--body);
+      letter-spacing: .08em;
+    }
+
+    .comparison tr > :last-child {
+      background: #ece9df;
+    }
+
+    .comparison thead tr > :last-child {
+      border-top: 3px solid var(--accent-deep);
+    }
+
+    .included {
+      display: inline-block;
+      width: 15px;
+      height: 8px;
+      border-bottom: 1.5px solid var(--ink);
+      border-left: 1.5px solid var(--ink);
+      transform: rotate(-45deg) translateY(-2px);
+    }
+
+    .excluded {
+      display: inline-block;
+      width: 13px;
+      height: 1px;
+      background: #a6a69c;
+      vertical-align: middle;
+    }
+
+    .comparison .price-row td {
+      padding-block: 25px;
+    }
+
+    .price-row strong {
+      display: block;
+      white-space: nowrap;
+      font: 600 clamp(15px, 2.55vw, 43px)/1.2 var(--heading);
+      letter-spacing: -.06em;
+    }
+
+    .price-row small {
+      display: block;
+      margin-block: 4px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .choose-package {
+      padding-block: 5px;
+      color: var(--accent-deep);
+      font-size: 12px;
+      font-weight: 500;
+      border-bottom: 1px solid currentColor;
+      transition: color .2s;
+    }
+
+    .choose-package:hover {
+      color: var(--ink);
+    }
+
+    .table-foot {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 14px;
+      margin-top: 23px;
+    }
+
+    /* =========================================================
+       06. COST CALCULATOR
+    ========================================================= */
+
+    .calculator {
+      background: var(--dark);
+    }
+
+    .calculator-layout {
+      display: grid;
+      gap: 47px;
+    }
+
+    .calculator-controls {
+      display: grid;
+      align-content: start;
+      gap: 35px;
+      min-width: 0;
+    }
+
+    .control-title {
+      display: block;
+      margin-bottom: 15px;
+      color: #d1d5ca;
+      font-size: 15px;
+    }
+
+    .area-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .area-heading .control-title {
+      margin: 0;
+    }
+
+    .area-value {
+      font: 500 clamp(32px, 3.2vw, 52px)/1 var(--heading);
+      letter-spacing: -.06em;
+      white-space: nowrap;
+    }
+
+    .area-value small {
+      color: var(--light-muted);
+      font-size: .65em;
+    }
+
+    .area-range {
+      display: block;
+      appearance: none;
+      -webkit-appearance: none;
+      width: 100%;
+      height: 32px;
+      margin: 22px 0 2px;
+      padding: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .area-range::-webkit-slider-runnable-track {
+      height: 2px;
+      background:
+        linear-gradient(
+          to right,
+          var(--accent) 0 var(--fill, 33.333%),
+          #5e6459 var(--fill, 33.333%) 100%
+        );
+    }
+
+    .area-range::-moz-range-track {
+      height: 2px;
+      background: #5e6459;
+    }
+
+    .area-range::-moz-range-progress {
+      height: 2px;
+      background: var(--accent);
+    }
+
+    .area-range::-webkit-slider-thumb {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 20px;
+      height: 20px;
+      margin-top: -9px;
+      border: 4px solid var(--dark);
+      outline: 1px solid var(--accent);
+      border-radius: 50%;
+      background: var(--accent);
+      transition: transform .2s;
+    }
+
+    .area-range::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border: 4px solid var(--dark);
+      outline: 1px solid var(--accent);
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .area-range:hover::-webkit-slider-thumb {
+      transform: scale(1.15);
+    }
+
+    .range-scale {
+      display: flex;
+      justify-content: space-between;
+      color: var(--light-muted);
+      font-size: 12px;
+    }
+
+    .options {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      border: 1px solid #686e62;
+    }
+
+    .options.two {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .option {
+      position: relative;
+      display: flex;
+      min-width: 0;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .option + .option {
+      border-left: 1px solid #686e62;
+    }
+
+    .option input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+    }
+
+    .option span {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 62px;
+      padding: 10px 6px;
+      color: #d5d9ce;
+      font-size: 13px;
+      line-height: 1.3;
+      transition: background .25s, color .25s;
+    }
+
+    .option:hover span {
+      background: #343a31;
+    }
+
+    .option input:checked + span {
+      background: var(--paper);
+      color: var(--ink);
+    }
+
+    .option input:focus-visible + span {
+      position: relative;
+      z-index: 2;
+      outline: 2px solid var(--accent);
+      outline-offset: 4px;
+    }
+
+    .calculator-result {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 0;
+      padding-top: 35px;
+      border-top: 1px solid #555b50;
+    }
+
+    .result-label {
+      color: var(--light-muted);
+      font-size: 15px;
+    }
+
+    .result-total {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-block: 14px 29px;
+      font: 500 clamp(40px, 5vw, 86px)/1.1 var(--heading);
+      letter-spacing: -.075em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .result-total small {
+      color: var(--accent-light);
+      font: 400 .45em var(--body);
+      letter-spacing: -.02em;
+    }
+
+    .result-breakdown {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      padding-block: 23px;
+      border-top: 1px solid #555b50;
+      border-bottom: 1px solid #555b50;
+    }
+
+    .result-breakdown span {
+      display: block;
+      color: var(--light-muted);
+      font-size: 13px;
+    }
+
+    .result-breakdown strong {
+      display: block;
+      margin-top: 6px;
+      font: 500 clamp(19px, 1.8vw, 30px)/1.2 var(--heading);
+      letter-spacing: -.045em;
+    }
+
+    .calculator-result .note {
+      margin-block: 23px 29px;
+    }
+
+    .calculator-result .button {
+      width: 100%;
+    }
+
+    /* =========================================================
+       07. PROJECT CATALOGUE
+    ========================================================= */
+
+    .projects {
+      background: var(--paper);
+    }
+
+    .project-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 52px;
+    }
+
+    .project {
+      min-width: 0;
+    }
+
+    .project-button {
+      display: block;
+      width: 100%;
+      text-align: left;
+    }
+
+    .project-visual {
+      position: relative;
+      aspect-ratio: 1.3;
+      overflow: hidden;
+      background: #d3d4ca;
+    }
+
+    .project-visual img {
+      width: 100%;
+      height: 100%;
+      filter: saturate(.72) contrast(.97);
+      transition:
+        transform 1.1s var(--ease),
+        filter .6s;
+    }
+
+    .project-button:hover img {
+      transform: scale(1.055);
+      filter: saturate(.95);
+    }
+
+    .project-code {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      z-index: 2;
+      padding: 7px 10px;
+      background: rgba(20,24,19,.82);
+      color: var(--white);
+      font-size: 10px;
+      letter-spacing: .1em;
+    }
+
+    .project-expand {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      display: grid;
+      place-items: center;
+      width: 55px;
+      height: 55px;
+      background: var(--paper);
+      transition: background .3s;
+    }
+
+    .project-button:hover .project-expand {
+      background: var(--accent);
+    }
+
+    .project-button:hover .project-expand svg {
+      transform: translate(3px,-3px);
+    }
+
+    .project-caption {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .project-caption h3 {
+      font-size: clamp(28px, 3vw, 49px);
+    }
+
+    .project-caption strong {
+      font: 500 clamp(18px, 1.7vw, 28px)/1 var(--heading);
+      letter-spacing: -.05em;
+      white-space: nowrap;
+    }
+
+    .project-description {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      margin-top: 11px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .project-description span + span::before {
+      content: "/";
+      margin-right: 14px;
+      color: #a3a59b;
+    }
+
+    .projects-bottom {
+      margin-top: 58px;
+      padding-top: 24px;
+      border-top: 1px solid var(--line);
+    }
+
+    /* =========================================================
+       08. CONSTRUCTION PROCESS
+    ========================================================= */
+
+    .process {
+      background: var(--white);
+    }
+
+    .process-layout {
+      display: grid;
+      gap: 40px;
+    }
+
+    .process-figure {
+      align-self: start;
+    }
+
+    .process-figure img {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1.15;
+      object-fit: cover;
+      background: #d9d9ce;
+      filter: saturate(.6);
+    }
+
+    .process-figure figcaption {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 15px;
+      margin-top: 13px;
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .steps {
+      border-top: 1px solid var(--ink);
+    }
+
+    .step {
+      border-bottom: 1px solid var(--line);
+    }
+
+    .step-trigger {
+      display: grid;
+      grid-template-columns: 28px minmax(0, 1fr) 22px;
+      gap: 12px;
+      align-items: center;
+      width: 100%;
+      padding-block: 24px;
+      text-align: left;
+    }
+
+    .step-index {
+      color: var(--accent-deep);
+      font: 500 12px var(--body);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .step-name {
+      display: block;
+      font: 500 clamp(21px, 2.1vw, 35px)/1.2 var(--heading);
+      letter-spacing: -.05em;
+      transition: color .25s;
+    }
+
+    .step-trigger:hover .step-name {
+      color: var(--accent-deep);
+    }
+
+    .step-time {
+      display: block;
+      margin-top: 6px;
+      color: var(--muted);
+      font: 400 13px var(--body);
+      letter-spacing: 0;
+    }
+
+    .plus {
+      position: relative;
+      width: 20px;
+      height: 20px;
+    }
+
+    .plus::before,
+    .plus::after {
+      content: "";
+      position: absolute;
+      top: 9px;
+      left: 0;
+      width: 100%;
+      height: 1px;
+      background: currentColor;
+      transition: transform .4s var(--ease);
+    }
+
+    .plus::after {
+      transform: rotate(90deg);
+    }
+
+    .step-trigger[aria-expanded="true"] .plus::after {
+      transform: rotate(0);
+    }
+
+    .step-panel {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows .45s var(--ease);
+    }
+
+    .step-panel.open {
+      grid-template-rows: 1fr;
+    }
+
+    .step-panel > div {
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .step-content {
+      padding: 0 24px 29px 40px;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .step-content strong {
+      display: block;
+      margin-top: 15px;
+      color: var(--ink);
+      font-weight: 500;
+    }
+
+    /* =========================================================
+       09. TRUST
+    ========================================================= */
+
+    .trust {
+      background: #252923;
+    }
+
+    .trust-layout {
+      display: grid;
+      gap: 48px;
+    }
+
+    .trust-intro p {
+      max-width: 370px;
+      margin-top: 26px;
+      color: var(--light-muted);
+      font-size: 17px;
+    }
+
+    .trust-list {
+      border-top: 1px solid #64695e;
+    }
+
+    .trust-list li {
+      display: grid;
+      grid-template-columns: 30px 1fr;
+      gap: 12px;
+      padding-block: 27px;
+      border-bottom: 1px solid #4b5146;
+    }
+
+    .trust-list li > span {
+      padding-top: 5px;
+      color: var(--accent-light);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .trust-list h3 {
+      font-size: clamp(25px, 2.5vw, 41px);
+      letter-spacing: -.05em;
+    }
+
+    .trust-list p {
+      max-width: 490px;
+      margin-top: 11px;
+      color: #c9cdc2;
+      font-size: 15px;
+    }
+
+    /* =========================================================
+       10. EVENING IMAGE
+    ========================================================= */
+
+    .evening {
+      position: relative;
+      min-height: 650px;
+      height: 88vh;
+      height: 88svh;
+      max-height: 1200px;
+      overflow: hidden;
+      isolation: isolate;
+      background: #242c31;
+      color: #fff;
+    }
+
+    .evening > img {
+      position: absolute;
+      inset: 0;
+      z-index: -3;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 51% 52%;
+    }
+
+    .evening > img.fallback {
+      filter: brightness(.65) saturate(.75);
+    }
+
+    .evening::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -2;
+      background:
+        linear-gradient(
+          0deg,
+          rgba(11,15,17,.84),
+          rgba(11,15,17,.08) 69%
+        ),
+        linear-gradient(
+          90deg,
+          rgba(11,15,17,.27),
+          transparent 75%
+        );
+    }
+
+    .evening-layout {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 100%;
+      padding-top: clamp(40px, 6vw, 100px);
+      padding-bottom: clamp(48px, 7vw, 115px);
+    }
+
+    .evening-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      color: #f0f1ed;
+    }
+
+    .evening-top .technical {
+      font-size: 10px;
+    }
+
+    .evening-top span:first-child {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+
+    .evening-top span:first-child::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      background: #f1b181;
+    }
+
+    .evening-title {
+      max-width: 1050px;
+      font-size: clamp(57px, 9vw, 156px);
+      line-height: .99;
+      letter-spacing: -.078em;
+    }
+
+    .evening-bottom p {
+      max-width: 465px;
+      margin-top: 24px;
+      color: #e1e5df;
+      font-size: clamp(16px, 1.45vw, 22px);
+    }
+
+    /* =========================================================
+       11. REVIEWS
+    ========================================================= */
+
+    .reviews {
+      background: var(--white);
+    }
+
+    .review-layout {
+      display: grid;
+      gap: 42px;
+    }
+
+    .reviews-intro .note {
+      max-width: 300px;
+      margin-top: 23px;
+    }
+
+    .review-main {
+      min-width: 0;
+      padding-top: 30px;
+      border-top: 1px solid var(--ink);
+    }
+
+    .review-content {
+      min-height: 270px;
+    }
+
+    .review-content blockquote {
+      font: 500 clamp(25px, 3vw, 51px)/1.3 var(--heading);
+      letter-spacing: -.05em;
+    }
+
+    .review-content blockquote::before {
+      content: "«";
+      color: var(--accent-deep);
+    }
+
+    .review-content blockquote::after {
+      content: "»";
+      color: var(--accent-deep);
+    }
+
+    .review-author {
+      display: grid;
+      gap: 6px;
+      margin-top: 30px;
+    }
+
+    .review-author strong {
+      font-size: 18px;
+      font-weight: 500;
+    }
+
+    .review-author span {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .review-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 36px;
+      padding-top: 19px;
+      border-top: 1px solid var(--line);
+    }
+
+    .review-controls > div {
+      display: flex;
+      gap: 9px;
+    }
+
+    .icon-button {
+      display: grid;
+      place-items: center;
+      width: 48px;
+      height: 48px;
+      border: 1px solid var(--line);
+      transition:
+        background .25s,
+        color .25s,
+        border-color .25s;
+    }
+
+    .icon-button svg {
+      width: 22px;
+      height: 22px;
+    }
+
+    .icon-button.previous svg {
+      transform: rotate(180deg);
+    }
+
+    .icon-button:hover {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: var(--white);
+    }
+
+    .enter {
+      animation: enter .5s var(--ease);
+    }
+
+    @keyframes enter {
+      from {
+        opacity: .15;
+        transform: translateY(10px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* =========================================================
+       12. CONSULTATION FORM
+    ========================================================= */
+
+    .application {
+      background: #dedbd0;
+    }
+
+    .application-layout {
+      display: grid;
+      gap: 51px;
+    }
+
+    .application-intro > p {
+      max-width: 405px;
+      margin-top: 25px;
+      color: #50534a;
+      font-size: 17px;
+    }
+
+    .application-intro .technical {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 34px;
+      color: #55584f;
+      font-size: 10px;
+    }
+
+    .application-intro .technical::before {
+      content: "";
+      width: 30px;
+      height: 1px;
+      background: #767a6e;
+    }
+
+    .lead-form {
+      display: grid;
+      gap: 29px 24px;
+      min-width: 0;
+    }
+
+    .form-field {
+      display: block;
+      min-width: 0;
+    }
+
+    .form-field > span {
+      display: block;
+      margin-bottom: 7px;
+      color: #4a4e45;
+      font-size: 13px;
+    }
+
+    .form-field input,
+    .form-field select {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      min-height: 52px;
+      padding: 8px 0 13px;
+      border: 0;
+      border-bottom: 1px solid #83877b;
+      border-radius: 0;
+      background: transparent;
+      color: var(--ink);
+      font-size: 17px;
+      outline: none;
+      transition: border-color .25s;
+    }
+
+    .form-field input::placeholder {
+      color: #64675d;
+      opacity: 1;
+    }
+
+    .form-field input:focus,
+    .form-field select:focus {
+      border-bottom-color: var(--ink);
+      outline: 2px solid var(--accent-deep);
+      outline-offset: 4px;
+    }
+
+    .form-field select {
+      appearance: none;
+      padding-right: 25px;
+      cursor: pointer;
+      background-repeat: no-repeat;
+      background-position: right 4px center;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='17' height='10' viewBox='0 0 17 10' fill='none'%3E%3Cpath d='m1 1 7.5 7L16 1' stroke='%23212420' stroke-width='1.3'/%3E%3C/svg%3E");
+    }
+
+    .form-field select option {
+      background: var(--paper);
+      color: var(--ink);
+    }
+
+    .form-footer {
+      display: grid;
+      gap: 17px;
+    }
+
+    .form-footer .button {
+      width: 100%;
+    }
+
+    .form-footer .note {
+      color: #50534a;
+    }
+
+    .form-footer .note button {
+      border-bottom: 1px solid currentColor;
+    }
+
+    .form-success {
+      padding-block: 38px;
+      border-top: 1px solid #94978b;
+      border-bottom: 1px solid #94978b;
+    }
+
+    .success-mark {
+      display: grid;
+      place-items: center;
+      width: 54px;
+      height: 54px;
+      margin-bottom: 27px;
+      border: 1px solid var(--accent-deep);
+      color: var(--accent-deep);
+    }
+
+    .form-success h3 {
+      font-size: clamp(32px, 4vw, 64px);
+    }
+
+    .form-success p {
+      margin-block: 22px 29px;
+      color: #50534a;
+    }
+
+    /* =========================================================
+       13. CONTACTS
+    ========================================================= */
+
+    .contacts-layout {
+      display: grid;
+      gap: 42px;
+    }
+
+    .contact-content {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      min-width: 0;
+    }
+
+    .contact-phone {
+      margin-top: 34px;
+      font: 500 clamp(25px, 3vw, 49px)/1.2 var(--heading);
+      letter-spacing: -.055em;
+      white-space: nowrap;
+      transition: color .25s;
+    }
+
+    .contact-phone:hover,
+    .messengers a:hover {
+      color: var(--accent-deep);
+    }
+
+    .messengers {
+      display: flex;
+      gap: 25px;
+      margin-top: 17px;
+    }
+
+    .messengers a {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding-bottom: 5px;
+      border-bottom: 1px solid var(--line);
+      transition: color .25s;
+    }
+
+    .messengers .arrow {
+      width: 16px;
+      height: 16px;
+      flex-basis: 16px;
+    }
+
+    .contact-data {
+      display: grid;
+      gap: 25px;
+      margin-block: 38px 28px;
+    }
+
+    .contact-data small {
+      display: block;
+      margin-bottom: 7px;
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+
+    .contact-data p {
+      max-width: 350px;
+      font-size: 17px;
+    }
+
+    .map {
+      position: relative;
+      min-height: 340px;
+      background: #dcdbd3;
+    }
+
+    .map iframe {
+      display: block;
+      width: 100%;
+      height: 100%;
+      min-height: 340px;
+      border: 0;
+      filter: grayscale(1) contrast(.94);
+    }
+
+    .map-link {
+      position: absolute;
+      left: 14px;
+      bottom: 14px;
+      min-height: 48px;
+      padding: 12px 16px;
+      font-size: 13px;
+    }
+
+    /* =========================================================
+       14. FOOTER
+    ========================================================= */
+
+    .footer {
+      padding: 45px 0 92px;
+      background: var(--ink);
+      color: var(--white);
+    }
+
+    .footer-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 15px;
+      padding-bottom: 37px;
+      border-bottom: 1px solid var(--line-dark);
+    }
+
+    .back-top {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      color: #d2d6cb;
+      font-size: 14px;
+    }
+
+    .back-top svg {
+      width: 20px;
+      height: 20px;
+      transform: rotate(-90deg);
+    }
+
+    .footer-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 19px;
+      padding-top: 26px;
+      color: #b8bdb1;
+      font-size: 13px;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 13px 27px;
+    }
+
+    .footer-links button {
+      text-align: left;
+    }
+
+    .footer-links button:hover {
+      color: #fff;
+    }
+
+    .mobile-cta {
+      position: fixed;
+      z-index: 35;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 8px 12px max(9px, env(safe-area-inset-bottom));
+      background: var(--ink);
+      transform: translateY(110%);
+      visibility: hidden;
+      transition:
+        transform .4s var(--ease),
+        visibility .4s;
+    }
+
+    .mobile-cta.visible {
+      visibility: visible;
+      transform: translateY(0);
+    }
+
+    .mobile-cta .button {
+      width: 100%;
+      min-height: 51px;
+      padding-block: 13px;
+    }
+
+    /* =========================================================
+       15. DIALOGS
+    ========================================================= */
+
+    dialog {
+      border: 0;
+    }
+
+    dialog::backdrop {
+      background: rgba(12,15,12,.85);
+    }
+
+    .gallery {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      max-width: none;
+      height: 100%;
+      max-height: none;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: #131613;
+      color: var(--white);
+    }
+
+    .gallery[open] {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .gallery-header,
+    .gallery-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 15px;
+      flex: 0 0 auto;
+      padding: 17px var(--gutter);
+    }
+
+    .gallery-header h2 {
+      font-size: clamp(24px, 3vw, 45px);
+    }
+
+    .gallery-visual {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+      touch-action: pan-y;
+    }
+
+    .gallery-visual img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .gallery-footer {
+      padding-bottom: max(24px, env(safe-area-inset-bottom));
+    }
+
+    .gallery-footer p {
+      color: var(--light-muted);
+      font-size: 13px;
+    }
+
+    .gallery-nav {
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+      gap: 12px;
+    }
+
+    .gallery-nav .icon-button {
+      border-color: #62685d;
+    }
+
+    .gallery-nav .icon-button:hover {
+      background: var(--white);
+      color: var(--ink);
+    }
+
+    .legal {
+      width: min(680px, calc(100% - 32px));
+      max-height: 86vh;
+      max-height: 86svh;
+      padding: clamp(24px, 5vw, 58px);
+      background: var(--paper);
+      color: var(--ink);
+    }
+
+    .legal-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 26px;
+    }
+
+    .legal-header h2 {
+      font-size: clamp(27px, 3.4vw, 46px);
+      overflow-wrap: anywhere;
+    }
+
+    .legal-content {
+      color: #4e5248;
+    }
+
+    .legal-content h3 {
+      margin: 25px 0 11px;
+      color: var(--ink);
+      font-size: 23px;
+    }
+
+    .legal-content p + p {
+      margin-top: 17px;
+    }
+
+    /* =========================================================
+       16. RESPONSIVE
+    ========================================================= */
+
+    @media (min-width: 560px) {
+      .scene-title {
+        font-size: clamp(63px, 10vw, 90px);
+      }
+
+      .scene-copy {
+        bottom: 22%;
+      }
+
+      .timeline-name {
+        display: block;
+        font-size: 11px;
+      }
+
+      .timeline {
+        gap: 12px;
+      }
+
+      .timeline button {
+        gap: 7px;
+      }
+
+      .location-right {
+        display: block;
+      }
+
+      .comparison th,
+      .comparison td {
+        padding: 19px 11px;
+        font-size: 15px;
+      }
+
+      .choose-package {
+        font-size: 15px;
+      }
+
+      .price-row small {
+        font-size: 13px;
+      }
+
+      .lead-form {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .form-footer {
+        grid-column: 1 / -1;
+      }
+    }
+
+    @media (min-width: 768px) {
+      .header-inner {
+        height: 90px;
+      }
+
+      .brand {
+        font-size: 28px;
+      }
+
+      .brand svg {
+        width: 38px;
+        height: 38px;
+      }
+
+      .scene-location {
+        top: 15%;
+        font-size: 11px;
+      }
+
+      .scene-copy {
+        bottom: 22%;
+      }
+
+      .scene-title {
+        font-size: clamp(76px, 10vw, 130px);
+      }
+
+      .scene-title.final {
+        font-size: min(17.8vw, 290px);
+      }
+
+      .scene-details {
+        margin-top: 24px;
+      }
+
+      .scene-details p {
+        font-size: 18px;
+      }
+
+      .scene-duration {
+        font-size: 15px;
+      }
+
+      .scene-number {
+        margin-bottom: 21px;
+        font-size: 15px;
+      }
+
+      .scene-bottom {
+        bottom: 4.2%;
+      }
+
+      .scene-scroll {
+        margin-bottom: 19px;
+      }
+
+      .timeline {
+        gap: 18px;
+      }
+
+      .timeline button {
+        gap: 13px;
+        min-height: 50px;
+      }
+
+      .timeline-name {
+        font-size: 13px;
+      }
+
+      .scene-dimension {
+        display: block;
+      }
+
+      .section-head {
+        grid-template-columns: 1.45fr 1fr;
+        align-items: end;
+        gap: 45px;
+      }
+
+      .section-head > p {
+        justify-self: end;
+        padding-bottom: 4px;
+      }
+
+      .about-lead {
+        grid-template-columns: 1.5fr 1fr;
+        align-items: end;
+        gap: 45px;
+      }
+
+      .about-side {
+        justify-self: end;
+      }
+
+      .facts {
+        grid-template-columns: repeat(4, 1fr);
+      }
+
+      .fact {
+        padding: 35px 14px 35px 24px;
+        border-left: 1px solid var(--line);
+      }
+
+      .fact:first-child {
+        padding-left: 0;
+        border-left: 0;
+      }
+
+      .fact:nth-child(even) {
+        padding-left: 24px;
+      }
+
+      .fact p {
+        font-size: 16px;
+      }
+
+      .comparison col:first-child {
+        width: 28%;
+      }
+
+      .comparison th,
+      .comparison td {
+        padding: 22px 15px;
+        font-size: 16px;
+      }
+
+      .comparison thead th {
+        padding-block: 34px;
+      }
+
+      .option span {
+        font-size: 15px;
+      }
+
+      .project-grid {
+        grid-template-columns: 1fr 1fr;
+        gap: 75px 36px;
+      }
+
+      .project:nth-child(even) {
+        transform: translateY(80px);
+      }
+
+      .project:nth-child(2) .project-visual,
+      .project:nth-child(3) .project-visual {
+        aspect-ratio: 1.1;
+      }
+
+      .project:nth-child(1) .project-visual,
+      .project:nth-child(4) .project-visual {
+        aspect-ratio: 1.42;
+      }
+
+      .projects-bottom {
+        margin-top: 140px;
+      }
+
+      .process-figure img {
+        aspect-ratio: 1.6;
+      }
+
+      .step-trigger {
+        grid-template-columns: 36px 1fr 25px;
+        gap: 15px;
+        padding-block: 29px;
+      }
+
+      .step-content {
+        padding-left: 51px;
+        padding-right: 45px;
+        font-size: 16px;
+      }
+
+      .trust-layout {
+        grid-template-columns: .9fr 1.1fr;
+        gap: 58px;
+      }
+
+      .evening-top .technical {
+        font-size: 11px;
+      }
+
+      .review-layout {
+        grid-template-columns: .7fr 1.3fr;
+        gap: 55px;
+      }
+
+      .review-content {
+        min-height: 290px;
+      }
+
+      .contacts-layout {
+        grid-template-columns: .85fr 1.15fr;
+        gap: 37px;
+      }
+
+      .map,
+      .map iframe {
+        min-height: 440px;
+      }
+
+      .footer {
+        padding-bottom: 44px;
+      }
+
+      .footer-bottom {
+        flex-direction: row;
+        justify-content: space-between;
+      }
+
+      .mobile-cta {
+        display: none;
+      }
+
+      .gallery-visual {
+        margin-inline: var(--gutter);
+      }
+
+      .gallery-header,
+      .gallery-footer {
+        padding-block: 24px;
+      }
+    }
+
+    @media (min-width: 1000px) {
+      .desktop-nav {
+        display: flex;
+        align-items: center;
+        gap: clamp(20px, 2.6vw, 46px);
+        font-size: 14px;
+      }
+
+      .desktop-nav a {
+        position: relative;
+        padding-block: 11px;
+      }
+
+      .desktop-nav a::after {
+        content: "";
+        position: absolute;
+        bottom: 3px;
+        left: 0;
+        width: 100%;
+        height: 1px;
+        background: currentColor;
+        transform: scaleX(0);
+        transform-origin: right;
+        transition: transform .4s var(--ease);
+      }
+
+      .desktop-nav a:hover::after {
+        transform: scaleX(1);
+        transform-origin: left;
+      }
+
+      .header-cta {
+        display: inline-flex;
+        min-height: 46px;
+        padding: 12px 17px;
+        font-size: 14px;
+      }
+
+      .header-cta .arrow {
+        width: 18px;
+        height: 18px;
+        flex-basis: 18px;
+      }
+
+      .menu-button {
+        display: none;
+      }
+
+      .scene-shade {
+        background:
+          linear-gradient(
+            180deg,
+            rgba(13,17,13,.56) 0%,
+            rgba(13,17,13,.09) 28%,
+            rgba(13,17,13,.05) 43%,
+            rgba(13,17,13,.49) 73%,
+            rgba(13,17,13,.85) 100%
+          ),
+          linear-gradient(
+            90deg,
+            rgba(13,17,13,.42) 0%,
+            rgba(13,17,13,.13) 50%,
+            transparent 86%
+          );
+      }
+
+      .scene-location {
+        top: 16%;
+      }
+
+      .scene-copy {
+        bottom: 22%;
+      }
+
+      .scene-title {
+        font-size: clamp(90px, 8.5vw, 160px);
+      }
+
+      .scene-title.final {
+        font-size: min(17.8vw, 312px);
+      }
+
+      .scene-details {
+        grid-template-columns: minmax(0, 470px) auto;
+        align-items: center;
+        gap: 32px;
+        max-width: 770px;
+        margin-top: 29px;
+      }
+
+      .scene-details p {
+        font-size: 19px;
+      }
+
+      .scene-final-cta {
+        margin-top: 26px;
+        min-height: 58px;
+        padding: 16px 23px;
+      }
+
+      .timeline button {
+        gap: 18px;
+        font-size: 14px;
+      }
+
+      .timeline-name {
+        font-size: 15px;
+      }
+
+      .calculator-layout {
+        grid-template-columns: 1fr 1fr;
+        gap: clamp(55px, 7vw, 130px);
+      }
+
+      .calculator-result {
+        padding: 0 0 0 clamp(40px, 5.5vw, 92px);
+        border-top: 0;
+        border-left: 1px solid #555b50;
+      }
+
+      .project-grid {
+        gap: 100px 5vw;
+      }
+
+      .project:nth-child(even) {
+        transform: translateY(125px);
+      }
+
+      .projects-bottom {
+        margin-top: 190px;
+      }
+
+      .project-code {
+        top: 23px;
+        left: 23px;
+      }
+
+      .project-expand {
+        width: 70px;
+        height: 70px;
+      }
+
+      .process-layout {
+        grid-template-columns: .95fr 1.05fr;
+        gap: clamp(58px, 7vw, 126px);
+      }
+
+      .process-figure {
+        position: sticky;
+        top: 32px;
+      }
+
+      .process-figure img {
+        aspect-ratio: .95;
+      }
+
+      .trust-layout {
+        gap: 10vw;
+      }
+
+      .trust-list li {
+        grid-template-columns: 44px 1fr;
+        padding-block: 34px;
+      }
+
+      .review-layout {
+        gap: 8vw;
+      }
+
+      .application-layout {
+        grid-template-columns: .9fr 1.1fr;
+        gap: 8vw;
+      }
+
+      .lead-form {
+        align-self: start;
+        gap: 34px 30px;
+      }
+
+      .form-footer .button {
+        max-width: 365px;
+      }
+
+      .contacts-layout {
+        grid-template-columns: .85fr 1.15fr;
+        gap: 7vw;
+      }
+
+      .map,
+      .map iframe {
+        min-height: 490px;
+      }
+    }
+
+    @media (min-width: 1450px) {
+      .header-inner {
+        height: 102px;
+      }
+
+      .scene-details p {
+        font-size: 21px;
+      }
+
+      .calculator-controls {
+        gap: 43px;
+      }
+    }
+
+    @media (max-width: 559px) and (max-height: 700px) {
+      .header-inner {
+        height: 64px;
+      }
+
+      .scene-location {
+        top: 13%;
+      }
+
+      .scene-title {
+        font-size: clamp(43px, 11.8vw, 62px);
+      }
+
+      .scene-title.final {
+        font-size: 17.5vw;
+      }
+
+      .scene-copy {
+        bottom: 23%;
+      }
+
+      .scene-number {
+        margin-bottom: 12px;
+      }
+
+      .scene-details {
+        margin-top: 15px;
+      }
+
+      .scene-details p {
+        font-size: 14px;
+      }
+
+      .scene-final-cta {
+        margin-top: 13px;
+        min-height: 48px;
+      }
+
+      .scene-scroll {
+        margin-bottom: 12px;
+      }
+
+      .scene-bottom {
+        bottom: 14px;
+      }
+    }
+
+    @media (orientation: landscape) and (max-height: 540px) {
+      .header-inner {
+        height: 52px;
+      }
+
+      .scene-location {
+        top: 18%;
+      }
+
+      .scene-copy {
+        bottom: 21%;
+      }
+
+      .scene-title {
+        font-size: clamp(37px, 6.5vw, 68px);
+      }
+
+      .scene-title.final {
+        font-size: 12vw;
+      }
+
+      .scene-number {
+        margin-bottom: 8px;
+      }
+
+      .scene-details {
+        display: flex;
+        gap: 15px;
+        margin-top: 11px;
+        max-width: 700px;
+      }
+
+      .scene-details p,
+      .scene-duration {
+        font-size: 13px;
+      }
+
+      .scene-final-cta {
+        min-height: 43px;
+        margin-top: 12px;
+        padding: 11px 15px;
+      }
+
+      .scene-bottom {
+        bottom: 2%;
+      }
+
+      .scene-scroll,
+      .scene-dimension,
+      .scene-fallback-label {
+        display: none !important;
+      }
+
+      .timeline button {
+        min-height: 38px;
+        padding-top: 7px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation: none !important;
+        transition-duration: .001ms !important;
+        scroll-behavior: auto !important;
+      }
+
+      html {
+        scroll-behavior: auto;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <a href="#about" class="skip-link">
+    Пропустити сцену будівництва
+  </a>
+
+  <!-- SVG SYMBOLS -->
+
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width="0"
+    height="0"
+    style="position:absolute;overflow:hidden"
+    aria-hidden="true"
+  >
+    <defs>
+      <symbol id="logo" viewBox="0 0 40 40">
+        <path
+          d="M3 35V12L20 4L37 12V35H29V17L20 13L11 17V35Z"
+          fill="currentColor"
+        />
+        <path
+          d="M16 35V21L20 19L24 21V35Z"
+          fill="currentColor"
+        />
+      </symbol>
+
+      <symbol id="arrow-up-right" viewBox="0 0 24 24">
+        <path
+          d="M5 19 19 5M5 5h14v14"
+          stroke="currentColor"
+          stroke-width="1.5"
+          fill="none"
+        />
+      </symbol>
+
+      <symbol id="arrow-right" viewBox="0 0 24 24">
+        <path
+          d="M3 12h17m-7-7 7 7-7 7"
+          stroke="currentColor"
+          stroke-width="1.5"
+          fill="none"
+        />
+      </symbol>
+
+      <symbol id="close" viewBox="0 0 28 28">
+        <path
+          d="M4 4l20 20M24 4 4 24"
+          stroke="currentColor"
+          stroke-width="1.5"
+          fill="none"
+        />
+      </symbol>
+    </defs>
+  </svg>
+
+  <!-- HEADER -->
+
+  <header class="site-header" id="top">
+    <div class="wrap">
+      <div class="header-inner">
+
+        <a class="brand" href="#top" aria-label="ОСНОВА, головна">
+          <svg aria-hidden="true">
+            <use href="#logo"/>
+          </svg>
+          ОСНОВА
+        </a>
+
+        <nav class="desktop-nav" aria-label="Головна навігація">
+          <a href="#about">Про нас</a>
+          <a href="#packages">Вартість</a>
+          <a href="#projects">Проєкти</a>
+          <a href="#contacts">Контакти</a>
+        </nav>
+
+        <a href="#application" class="button button-outline header-cta">
+          Консультація
+          <svg class="arrow" aria-hidden="true">
+            <use href="#arrow-up-right"/>
+          </svg>
+        </a>
+
+        <button
+          class="menu-button"
+          id="menuOpen"
+          aria-label="Відкрити меню"
+          aria-controls="mobileMenu"
+          aria-haspopup="dialog"
+        ></button>
+
+      </div>
+    </div>
+  </header>
+
+  <!-- MOBILE MENU -->
+
+  <dialog class="mobile-menu" id="mobileMenu" aria-label="Меню">
+
+    <div class="header-inner">
+      <a href="#top" class="brand">
+        <svg aria-hidden="true">
+          <use href="#logo"/>
+        </svg>
+        ОСНОВА
+      </a>
+
+      <button class="icon-close" data-close aria-label="Закрити меню">
+        <svg width="27" height="27" aria-hidden="true">
+          <use href="#close"/>
+        </svg>
+      </button>
+    </div>
+
+    <nav aria-label="Мобільна навігація">
+      <a href="#about">Про нас <small>01</small></a>
+      <a href="#packages">Вартість <small>02</small></a>
+      <a href="#calculator">Калькулятор <small>03</small></a>
+      <a href="#projects">Проєкти <small>04</small></a>
+      <a href="#process">Як працюємо <small>05</small></a>
+      <a href="#contacts">Контакти <small>06</small></a>
+    </nav>
+
+    <a href="#application" class="button button-accent">
+      Безкоштовна консультація
+      <svg class="arrow" aria-hidden="true">
+        <use href="#arrow-up-right"/>
+      </svg>
+    </a>
+
+  </dialog>
+
+  <main>
+
+    <!-- =====================================================
+         HERO / SCROLL STORY
+    ====================================================== -->
+
+    <section
+      class="story"
+      id="story"
+      aria-label="Будівництво будинку від розмітки до ключів"
+    >
+      <div class="scene" id="scene">
+
+        <div class="scene-camera" id="sceneCamera" aria-hidden="true">
+
+          <img
+            class="scene-frame"
+            id="frame0"
+            src="https://images.unsplash.com/photo-1787672358468-7c872a7f75eb?auto=format&amp;fit=crop&amp;w=2100&amp;q=82"
+            width="2560"
+            height="1440"
+            fetchpriority="high"
+            decoding="async"
+            alt=""
+          >
+
+          <img
+            class="scene-frame"
+            id="frame1"
+            data-src="https://images.unsplash.com/photo-1610079732357-0d20c1a98ceb?auto=format&amp;fit=crop&amp;w=2100&amp;q=82"
+            width="2560"
+            height="1440"
+            decoding="async"
+            alt=""
+          >
+
+          <img
+            class="scene-frame"
+            id="frame2"
+            data-src="https://images.unsplash.com/photo-1787672358088-f7e61be9f7c9?auto=format&amp;fit=crop&amp;w=2100&amp;q=82"
+            width="2560"
+            height="1440"
+            decoding="async"
+            alt=""
+          >
+
+          <img
+            class="scene-frame"
+            id="frame3"
+            data-src="https://images.unsplash.com/photo-1787672357923-ab85681ab58c?auto=format&amp;fit=crop&amp;w=2100&amp;q=82"
+            width="2560"
+            height="1440"
+            decoding="async"
+            alt=""
+          >
+
+          <img
+            class="scene-frame"
+            id="frame4"
+            data-src="https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&amp;fit=crop&amp;w=2100&amp;q=82"
+            width="2560"
+            height="1440"
+            decoding="async"
+            alt=""
+          >
+
+        </div>
+
+        <div class="scene-shade" aria-hidden="true"></div>
+        <div class="scene-grain" aria-hidden="true"></div>
+
+        <div class="scene-layout">
+
+          <div class="scene-location technical">
+            <div class="location-left">
+              Київ та область
+            </div>
+
+            <div class="location-right">
+              ОСН / 160<br>
+              Приватна резиденція
+            </div>
+          </div>
+
+          <div
+            class="scene-fallback-label"
+            id="fallbackLabel"
+            hidden
+          >
+            Демонстрація сцени · резервні фото
+          </div>
+
+          <div class="scene-dimension" aria-hidden="true">
+            <svg viewBox="0 0 35 145">
+              <g
+                stroke="currentColor"
+                stroke-width=".8"
+                fill="none"
+              >
+                <path d="M20 3V142"/>
+                <path d="M9 10H31M9 135H31"/>
+                <path d="M15 15L25 5M15 140L25 130"/>
+              </g>
+              <text
+                x="0"
+                y="0"
+                transform="translate(12 75) rotate(-90)"
+                fill="currentColor"
+                text-anchor="middle"
+                font-size="10"
+                letter-spacing="1.3"
+              >12.4 М</text>
+            </svg>
+          </div>
+
+          <div
+            class="scene-copy"
+            id="sceneCopy"
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            <div class="scene-number technical">
+              <strong id="stageNumber">01</strong>
+              <span>/ 05</span>
+              <span id="stageCategory">Ділянка</span>
+            </div>
+
+            <h1 class="scene-title" id="sceneTitle">
+              З першого<br>каменя<span class="accent-dot">.</span>
+            </h1>
+
+            <div class="scene-details" id="sceneDetails">
+              <p id="stageDescription">
+                Перевіряємо ґрунт і розмічаємо контур вашого майбутнього дому.
+              </p>
+
+              <span class="scene-duration" id="stageDuration">
+                1 тиждень
+              </span>
+            </div>
+
+            <a
+              href="#calculator"
+              class="button button-accent scene-final-cta"
+              id="sceneFinalCTA"
+              hidden
+            >
+              Розрахувати вартість
+              <svg class="arrow" aria-hidden="true">
+                <use href="#arrow-up-right"/>
+              </svg>
+            </a>
+
+          </div>
+
+          <div class="scene-bottom">
+
+            <div class="scene-scroll">
+              <div class="scroll-prompt" id="scrollPrompt">
+                <svg viewBox="0 0 16 24" aria-hidden="true">
+                  <path
+                    d="M8 1v20M2 15l6 6 6-6"
+                    stroke="currentColor"
+                    stroke-width="1.2"
+                    fill="none"
+                  />
+                </svg>
+                <span id="scrollPromptText">Гортайте, щоб побудувати</span>
+              </div>
+
+              <div class="scene-progress-text" id="progressText" aria-hidden="true">
+                00%
+              </div>
+            </div>
+
+            <nav class="timeline" aria-label="Етапи будівництва">
+
+              <button
+                data-stage="0"
+                aria-current="step"
+                aria-label="Етап 1. Ділянка"
+              >
+                <span class="timeline-index">01</span>
+                <span class="timeline-name">Ділянка</span>
+              </button>
+
+              <button data-stage="1" aria-label="Етап 2. Фундамент">
+                <span class="timeline-index">02</span>
+                <span class="timeline-name">Фундамент</span>
+              </button>
+
+              <button data-stage="2" aria-label="Етап 3. Стіни">
+                <span class="timeline-index">03</span>
+                <span class="timeline-name">Стіни</span>
+              </button>
+
+              <button data-stage="3" aria-label="Етап 4. Дах і вікна">
+                <span class="timeline-index">04</span>
+                <span class="timeline-name">Дах і вікна</span>
+              </button>
+
+              <button data-stage="4" aria-label="Етап 5. Готовий будинок">
+                <span class="timeline-index">05</span>
+                <span class="timeline-name">Готовий дім</span>
+              </button>
+
+            </nav>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         ABOUT
+    ====================================================== -->
+
+    <section class="about" id="about">
+      <div class="wrap">
+
+        <div class="section-label">
+          <span>01</span> / Про компанію
+        </div>
+
+        <div class="about-lead">
+          <h2>
+            Будуємо за містом.<br>
+            <span>Щоб ви мали більше простору для життя.</span>
+          </h2>
+
+          <div class="about-side">
+            <p>
+              Працюємо в Києві та області. Проєктуємо й будуємо
+              приватні будинки площею 90–250 м² з газоблоку
+              та за каркасною технологією.
+            </p>
+
+            <a href="#process" class="text-link">
+              Як відбувається будівництво
+              <svg class="arrow" aria-hidden="true">
+                <use href="#arrow-up-right"/>
+              </svg>
+            </a>
+          </div>
+        </div>
+
+        <div class="facts-caption">
+          <span class="technical">ОСНОВА в цифрах</span>
+          <span class="note">Показники наведено як приклад для демо.</span>
+        </div>
+
+        <div class="facts">
+
+          <div class="fact">
+            <strong>12</strong>
+            <p>років будуємо на Київщині</p>
+          </div>
+
+          <div class="fact">
+            <strong>147</strong>
+            <p>будинків передали власникам</p>
+          </div>
+
+          <div class="fact">
+            <strong>10 <small>років</small></strong>
+            <p>гарантії на конструктив</p>
+          </div>
+
+          <div class="fact">
+            <strong>100<small>%</small></strong>
+            <p>вартості погоджених робіт фіксуємо в договорі</p>
+          </div>
+
+        </div>
+
+      </div>
+    </section>
+
+    <!-- =====================================================
+         PACKAGES
+    ====================================================== -->
+
+    <section class="section packages" id="packages">
+      <div class="wrap">
+
+        <div class="section-label">
+          <span>02</span> / Комплектації
+        </div>
+
+        <div class="section-head">
+          <h2 class="section-title">
+            Скільки коштує<br>побудувати дім?
+          </h2>
+
+          <p>
+            Можемо звести конструктив, закрити тепловий контур
+            або завершити всі роботи до заселення.
+            Порівняйте, що входить у кожну комплектацію.
+          </p>
+        </div>
+
+        <table class="comparison">
+
+          <caption class="sr-only">
+            Порівняння комплектацій будівництва приватного будинку
+          </caption>
+
+          <colgroup>
+            <col>
+            <col>
+            <col>
+            <col>
+          </colgroup>
+
+          <thead>
+            <tr>
+              <th scope="col">Що входить</th>
+
+              <th scope="col" class="package-name">
+                <span class="package-index">01 /</span>
+                Коробка
+              </th>
+
+              <th scope="col" class="package-name">
+                <span class="package-index">02 /</span>
+                Тепла<br>коробка
+              </th>
+
+              <th scope="col" class="package-name">
+                <span class="package-index">03 /</span>
+                Під ключ
+              </th>
+            </tr>
+          </thead>
+
+          <tbody id="comparisonRows"></tbody>
+
+          <tbody>
+            <tr>
+              <th scope="row">Термін робіт</th>
+              <td>2–3 міс.</td>
+              <td>3–5 міс.</td>
+              <td>5–8 міс.</td>
+            </tr>
+
+            <tr class="price-row">
+              <th scope="row">Вартість за м²</th>
+
+              <td>
+                <small>від</small>
+                <strong>15 900</strong>
+                <small>грн/м²</small>
+              </td>
+
+              <td>
+                <small>від</small>
+                <strong>23 500</strong>
+                <small>грн/м²</small>
+              </td>
+
+              <td>
+                <small>від</small>
+                <strong>35 800</strong>
+                <small>грн/м²</small>
+              </td>
+            </tr>
+
+            <tr>
+              <th scope="row">Розрахунок</th>
+
+              <td>
+                <button
+                  class="choose-package"
+                  data-package="box"
+                  aria-label="Обрати комплектацію Коробка"
+                >
+                  Обрати
+                </button>
+              </td>
+
+              <td>
+                <button
+                  class="choose-package"
+                  data-package="warm"
+                  aria-label="Обрати комплектацію Тепла коробка"
+                >
+                  Обрати
+                </button>
+              </td>
+
+              <td>
+                <button
+                  class="choose-package"
+                  data-package="full"
+                  aria-label="Обрати комплектацію Під ключ"
+                >
+                  Обрати
+                </button>
+              </td>
+            </tr>
+          </tbody>
+
+        </table>
+
+        <div class="table-foot">
+          <p class="note">
+            Ціни демонстраційні. Матеріали й роботу враховано.
+          </p>
+
+          <p class="note">
+            Земля, меблі, благоустрій та зовнішні мережі оплачуються окремо.
+          </p>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- =====================================================
+         CALCULATOR
+    ====================================================== -->
+
+    <section class="section calculator dark" id="calculator">
+      <div class="wrap">
+
+        <div class="section-label">
+          <span>03</span> / Калькулятор
+        </div>
+
+        <div class="section-head">
+          <h2 class="section-title">
+            Ваш дім<br>у цифрах.
+          </h2>
+
+          <p>
+            Оберіть площу, поверховість і комплектацію.
+            Попередню вартість будівництва побачите одразу.
+          </p>
+        </div>
+
+        <div class="calculator-layout">
+
+          <div class="calculator-controls">
+
+            <div>
+              <div class="area-heading">
+                <label class="control-title" for="area">
+                  Загальна площа
+                </label>
+
+                <output class="area-value" for="area">
+                  <span id="areaValue">140</span>
+                  <small>м²</small>
+                </output>
+              </div>
+
+              <input
+                class="area-range"
+                id="area"
+                type="range"
+                min="60"
+                max="300"
+                step="5"
+                value="140"
+              >
+
+              <div class="range-scale" aria-hidden="true">
+                <span>60 м²</span>
+                <span>180 м²</span>
+                <span>300 м²</span>
+              </div>
+            </div>
+
+            <fieldset>
+              <legend class="control-title">Комплектація</legend>
+
+              <div class="options">
+                <label class="option">
+                  <input type="radio" name="package" value="box">
+                  <span>Коробка</span>
+                </label>
+
+                <label class="option">
+                  <input type="radio" name="package" value="warm">
+                  <span>Тепла коробка</span>
+                </label>
+
+                <label class="option">
+                  <input type="radio" name="package" value="full" checked>
+                  <span>Під ключ</span>
+                </label>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend class="control-title">Поверховість</legend>
+
+              <div class="options two">
+                <label class="option">
+                  <input type="radio" name="floors" value="1" checked>
+                  <span>Один поверх</span>
+                </label>
+
+                <label class="option">
+                  <input type="radio" name="floors" value="2">
+                  <span>Два поверхи</span>
+                </label>
+              </div>
+            </fieldset>
+
+          </div>
+
+          <div class="calculator-result">
+
+            <span class="result-label">
+              Орієнтовна вартість будівництва
+            </span>
+
+            <div
+              class="result-total"
+              aria-live="polite"
+              aria-atomic="true"
+            >
+              <span id="totalPrice">5 012 000</span>
+              <small>грн</small>
+            </div>
+
+            <div class="result-breakdown">
+              <div>
+                <span>Вартість за м²</span>
+                <strong id="meterPrice">35 800 грн</strong>
+              </div>
+
+              <div>
+                <span>Орієнтовний термін</span>
+                <strong id="resultDuration">5–8 міс.</strong>
+              </div>
+            </div>
+
+            <p class="note">
+              Це попередній розрахунок за демонстраційними цінами.
+              Для двох поверхів використано коефіцієнт 1,07.
+              Точну вартість визначає кошторис після оцінки
+              проєкту, ґрунту та умов на ділянці.
+            </p>
+
+            <a
+              class="button button-accent"
+              href="#application"
+              id="estimateButton"
+            >
+              Отримати точний кошторис
+              <svg class="arrow" aria-hidden="true">
+                <use href="#arrow-up-right"/>
+              </svg>
+            </a>
+
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         PROJECTS
+    ====================================================== -->
+
+    <section class="section projects" id="projects">
+      <div class="wrap">
+
+        <div class="section-label">
+          <span>04</span> / Реалізовані проєкти
+        </div>
+
+        <div class="section-head">
+          <h2 class="section-title">
+            Будинки,<br>у яких живуть.
+          </h2>
+
+          <p>
+            Один поверх серед сосен, простора кухня для великої
+            родини або тераса, на якій починається кожен ранок.
+            Кожен проєкт починається з розмови про ваше життя.
+          </p>
+        </div>
+
+        <div class="project-grid">
+
+          <article class="project">
+            <button
+              class="project-button"
+              data-project="0"
+              aria-label="Відкрити галерею будинку Обрій"
+              aria-haspopup="dialog"
+            >
+              <div class="project-visual">
+                <img
+                  src="https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=1300&q=84"
+                  alt="Світлий сучасний будинок із плоским дахом та великими вікнами"
+                  width="1300"
+                  height="900"
+                  loading="lazy"
+                  decoding="async"
+                  data-standard-fallback
+                >
+
+                <span class="project-code">ОСН / 01</span>
+
+                <span class="project-expand">
+                  <svg class="arrow" aria-hidden="true">
+                    <use href="#arrow-up-right"/>
+                  </svg>
+                </span>
+              </div>
+
+              <div class="project-caption">
+                <h3>Обрій</h3>
+                <strong>186 м²</strong>
+              </div>
+
+              <div class="project-description">
+                <span>Козин</span>
+                <span>7 місяців</span>
+                <span>Газоблок</span>
+              </div>
+            </button>
+          </article>
+
+          <article class="project">
+            <button
+              class="project-button"
+              data-project="1"
+              aria-label="Відкрити галерею будинку Тиша"
+              aria-haspopup="dialog"
+            >
+              <div class="project-visual">
+                <img
+                  src="https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1300&q=84"
+                  alt="Приватний будинок зі світлим фасадом та озелененою ділянкою"
+                  width="1300"
+                  height="1150"
+                  loading="lazy"
+                  decoding="async"
+                  data-standard-fallback
+                >
+
+                <span class="project-code">ОСН / 02</span>
+
+                <span class="project-expand">
+                  <svg class="arrow" aria-hidden="true">
+                    <use href="#arrow-up-right"/>
+                  </svg>
+                </span>
+              </div>
+
+              <div class="project-caption">
+                <h3>Тиша</h3>
+                <strong>142 м²</strong>
+              </div>
+
+              <div class="project-description">
+                <span>Буча</span>
+                <span>6 місяців</span>
+                <span>Газоблок</span>
+              </div>
+            </button>
+          </article>
+
+          <article class="project">
+            <button
+              class="project-button"
+              data-project="2"
+              aria-label="Відкрити галерею будинку Сосни"
+              aria-haspopup="dialog"
+            >
+              <div class="project-visual">
+                <img
+                  src="https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1300&q=84"
+                  alt="Заміська резиденція з великими вікнами та природним озелененням"
+                  width="1300"
+                  height="1150"
+                  loading="lazy"
+                  decoding="async"
+                  data-standard-fallback
+                >
+
+                <span class="project-code">ОСН / 03</span>
+
+                <span class="project-expand">
+                  <svg class="arrow" aria-hidden="true">
+                    <use href="#arrow-up-right"/>
+                  </svg>
+                </span>
+              </div>
+
+              <div class="project-caption">
+                <h3>Сосни</h3>
+                <strong>116 м²</strong>
+              </div>
+
+              <div class="project-description">
+                <span>Ворзель</span>
+                <span>5 місяців</span>
+                <span>Каркас</span>
+              </div>
+            </button>
+          </article>
+
+          <article class="project">
+            <button
+              class="project-button"
+              data-project="3"
+              aria-label="Відкрити галерею будинку Південь"
+              aria-haspopup="dialog"
+            >
+              <div class="project-visual">
+                <img
+                  src="https://images.unsplash.com/photo-1600047509807-ba8f99d2cdde?auto=format&fit=crop&w=1300&q=84"
+                  alt="Просторий приватний будинок із сучасним фасадом"
+                  width="1300"
+                  height="900"
+                  loading="lazy"
+                  decoding="async"
+                  data-standard-fallback
+                >
+
+                <span class="project-code">ОСН / 04</span>
+
+                <span class="project-expand">
+                  <svg class="arrow" aria-hidden="true">
+                    <use href="#arrow-up-right"/>
+                  </svg>
+                </span>
+              </div>
+
+              <div class="project-caption">
+                <h3>Південь</h3>
+                <strong>218 м²</strong>
+              </div>
+
+              <div class="project-description">
+                <span>Гнідин</span>
+                <span>8 місяців</span>
+                <span>Газоблок</span>
+              </div>
+            </button>
+          </article>
+
+        </div>
+
+        <div class="projects-bottom">
+          <p class="note">
+            Демонстраційне портфоліо. Назви та характеристики проєктів
+            вигадані. Фотографії Unsplash використані як ілюстрації.
+          </p>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- =====================================================
+         PROCESS
+    ====================================================== -->
+
+    <section class="section process" id="process">
+      <div class="wrap">
+
+        <div class="section-label">
+          <span>05</span> / Послідовність робіт
+        </div>
+
+        <div class="section-head">
+          <h2 class="section-title">
+            Від зустрічі<br>до ключів.
+          </h2>
+
+          <p>
+            На кожному етапі ви знаєте, що вже зроблено,
+            які документи отримаєте і за що сплачуєте.
+          </p>
+        </div>
+
+        <div class="process-layout">
+
+          <figure class="process-figure">
+            <img
+              id="processImage"
+              src="https://images.unsplash.com/photo-1787672358088-f7e61be9f7c9?auto=format&amp;fit=crop&amp;w=2100&amp;q=82"
+              alt="Зведені стіни приватного будинку під час будівництва"
+              width="1300"
+              height="1400"
+              loading="lazy"
+              decoding="async"
+            >
+
+            <figcaption>
+              <span>Будівництво · технічний нагляд</span>
+              <span>ОСН / 160</span>
+            </figcaption>
+          </figure>
+
+          <div class="steps" id="steps"></div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         TRUST
+    ====================================================== -->
+
+    <section class="section trust dark" id="trust">
+      <div class="wrap">
+
+        <div class="trust-layout">
+
+          <div class="trust-intro">
+            <div class="section-label">
+              <span>06</span> / Наші зобов'язання
+            </div>
+
+            <h2 class="section-title">
+              Усе важливе<br>на папері.
+            </h2>
+
+            <p>
+              Ще до початку будівництва погоджуємо правила,
+              за якими ви зможете перевірити нашу роботу.
+            </p>
+          </div>
+
+          <ol class="trust-list">
+
+            <li>
+              <span>01</span>
+              <div>
+                <h3>Фіксована ціна</h3>
+                <p>
+                  Вартість погодженого обсягу робіт закріплюємо
+                  в договорі. Зміни до кошторису вносимо тільки
+                  за вашою письмовою згодою.
+                </p>
+              </div>
+            </li>
+
+            <li>
+              <span>02</span>
+              <div>
+                <h3>Поетапна оплата</h3>
+                <p>
+                  Для кожного етапу визначаємо окрему суму.
+                  Ви бачите графік платежів і перелік робіт
+                  ще до першого переказу.
+                </p>
+              </div>
+            </li>
+
+            <li>
+              <span>03</span>
+              <div>
+                <h3>Звіт щоп'ятниці</h3>
+                <p>
+                  Надсилаємо фотографії з ділянки, перелік виконаних
+                  робіт і план на наступний тиждень.
+                </p>
+              </div>
+            </li>
+
+            <li>
+              <span>04</span>
+              <div>
+                <h3>10 років гарантії</h3>
+                <p>
+                  На фундамент, несучі стіни та перекриття.
+                  Гарантійні умови й порядок звернення зазначаємо
+                  в договорі.
+                </p>
+              </div>
+            </li>
+
+          </ol>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         EVENING / SIXTH FRAME
+    ====================================================== -->
+
+    <section class="evening" aria-labelledby="eveningTitle">
+
+      <img
+        id="eveningImage"
+        src="https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&amp;fit=crop&amp;w=2100&amp;q=82"
+        width="2560"
+        height="1440"
+        loading="lazy"
+        decoding="async"
+        alt="Готовий заміський будинок у сутінках із теплим світлом у панорамних вікнах"
+      >
+
+      <div class="wrap evening-layout">
+
+        <div class="evening-top">
+          <span class="technical">Київська область</span>
+          <span class="technical">20:47 / Серпень</span>
+        </div>
+
+        <div class="evening-bottom">
+
+          <h2 class="evening-title" id="eveningTitle">
+            Ваш вечір<br>вдома.
+          </h2>
+
+          <p>
+            За вікном шумлять сосни. На терасі ще тепло.
+            А завтра вранці можна нікуди не поспішати.
+          </p>
+
+        </div>
+
+      </div>
+    </section>
+
+    <!-- =====================================================
+         REVIEWS
+    ====================================================== -->
+
+    <section class="section reviews" id="reviews">
+      <div class="wrap">
+
+        <div class="review-layout">
+
+          <div class="reviews-intro">
+
+            <div class="section-label">
+              <span>07</span> / Відгуки
+            </div>
+
+            <h2 class="section-title">
+              Після<br>переїзду.
+            </h2>
+
+            <p class="note">
+              Приклади відгуків для демо.
+              Імена, історії та характеристики будинків вигадані.
+            </p>
+
+          </div>
+
+          <div class="review-main">
+
+            <div
+              class="review-content"
+              id="reviewContent"
+              aria-live="polite"
+              aria-atomic="true"
+            >
+              <blockquote id="reviewText">
+                Найбільше хвилювалися, що ціна виросте в процесі.
+                Доплатили тільки за терасу, яку самі вирішили збільшити.
+              </blockquote>
+
+              <div class="review-author">
+                <strong id="reviewName">Олена та Андрій</strong>
+                <span id="reviewDetails">Буча · 142 м² · 2025 рік</span>
+              </div>
+            </div>
+
+            <div class="review-controls">
+
+              <span class="technical" id="reviewCounter">01 / 03</span>
+
+              <div>
+                <button
+                  class="icon-button previous"
+                  id="prevReview"
+                  aria-label="Попередній відгук"
+                >
+                  <svg aria-hidden="true">
+                    <use href="#arrow-right"/>
+                  </svg>
+                </button>
+
+                <button
+                  class="icon-button"
+                  id="nextReview"
+                  aria-label="Наступний відгук"
+                >
+                  <svg aria-hidden="true">
+                    <use href="#arrow-right"/>
+                  </svg>
+                </button>
+              </div>
+
+            </div>
+
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         APPLICATION
+    ====================================================== -->
+
+    <section class="section application" id="application">
+      <div class="wrap">
+
+        <div class="application-layout">
+
+          <div class="application-intro">
+
+            <div class="section-label">
+              <span>08</span> / Безкоштовна консультація
+            </div>
+
+            <h2 class="section-title">
+              Поговорімо<br>про ваш дім.
+            </h2>
+
+            <p>
+              Розкажіть, що плануєте побудувати.
+              Обговоримо бюджет, терміни й перші кроки
+              для вашої ділянки.
+            </p>
+
+            <div class="technical">
+              Перша розмова · 20–30 хвилин
+            </div>
+
+          </div>
+
+          <div>
+
+            <form class="lead-form" id="leadForm">
+
+              <label class="form-field">
+                <span>Ваше ім'я *</span>
+
+                <input
+                  type="text"
+                  name="name"
+                  placeholder="Наприклад, Олена"
+                  autocomplete="given-name"
+                  minlength="2"
+                  maxlength="60"
+                  required
+                >
+              </label>
+
+              <label class="form-field">
+                <span>Номер телефону *</span>
+
+                <input
+                  type="tel"
+                  name="phone"
+                  id="phone"
+                  placeholder="+380 67 000 00 00"
+                  autocomplete="tel"
+                  inputmode="tel"
+                  maxlength="22"
+                  required
+                >
+              </label>
+
+              <label class="form-field">
+                <span>Що будуємо?</span>
+
+                <select name="type">
+                  <option value="house">Житловий будинок</option>
+                  <option value="cottage">Дача</option>
+                  <option value="other">Інше</option>
+                </select>
+              </label>
+
+              <label class="form-field">
+                <span>Орієнтовна площа, м²</span>
+
+                <input
+                  type="number"
+                  id="formArea"
+                  name="area"
+                  min="20"
+                  max="1000"
+                  step="1"
+                  inputmode="numeric"
+                  placeholder="140"
+                >
+              </label>
+
+              <label class="form-field">
+                <span>Чи є ділянка?</span>
+
+                <select name="land">
+                  <option value="yes">Так, вже є</option>
+                  <option value="search">Шукаю ділянку</option>
+                  <option value="no">Ще не визначилися</option>
+                </select>
+              </label>
+
+              <label class="form-field">
+                <span>Коли вам зателефонувати?</span>
+
+                <select name="calltime">
+                  <option value="any">У робочий час</option>
+                  <option value="morning">09:00–12:00</option>
+                  <option value="day">12:00–15:00</option>
+                  <option value="evening">15:00–18:00</option>
+                </select>
+              </label>
+
+              <input type="hidden" name="selectedPackage" id="formPackage">
+              <input type="hidden" name="selectedFloors" id="formFloors">
+
+              <div class="form-footer">
+
+                <button type="submit" class="button">
+                  Отримати консультацію
+
+                  <svg class="arrow" aria-hidden="true">
+                    <use href="#arrow-up-right"/>
+                  </svg>
+                </button>
+
+                <p class="note">
+                  Натискаючи кнопку, ви погоджуєтеся з
+                  <button type="button" data-legal="privacy">
+                    політикою конфіденційності
+                  </button>.
+                  Демоформа не надсилає дані на сервер.
+                </p>
+
+              </div>
+
+            </form>
+
+            <div
+              class="form-success"
+              id="formSuccess"
+              role="status"
+              tabindex="-1"
+              hidden
+            >
+              <div class="success-mark" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 28 28">
+                  <path
+                    d="M4 15l7 7L24 7"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    fill="none"
+                  />
+                </svg>
+              </div>
+
+              <h3>
+                Дякуємо, передзвонимо протягом дня.
+              </h3>
+
+              <p>
+                Демонстраційна заявка заповнена.
+                Контактні дані не передавалися на сервер.
+              </p>
+
+              <button class="text-link" id="newApplication">
+                Заповнити ще одну заявку
+
+                <svg class="arrow" aria-hidden="true">
+                  <use href="#arrow-up-right"/>
+                </svg>
+              </button>
+            </div>
+
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         CONTACTS
+    ====================================================== -->
+
+    <section class="section contacts" id="contacts">
+      <div class="wrap">
+
+        <div class="contacts-layout">
+
+          <div class="contact-content">
+
+            <div class="section-label">
+              <span>09</span> / Контакти
+            </div>
+
+            <h2 class="section-title">
+              Зустрінемось<br>у Києві.
+            </h2>
+
+            <a class="contact-phone" href="tel:+380000000000">
+              +38 000 000 00 00
+            </a>
+
+            <div class="messengers">
+              <a
+                href="https://t.me/"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Telegram
+                <svg class="arrow" aria-hidden="true">
+                  <use href="#arrow-up-right"/>
+                </svg>
+              </a>
+
+              <a href="viber://chat?number=%2B380000000000">
+                Viber
+                <svg class="arrow" aria-hidden="true">
+                  <use href="#arrow-up-right"/>
+                </svg>
+              </a>
+            </div>
+
+            <address class="contact-data">
+
+              <div>
+                <small>Офіс</small>
+                <p>Київ, вул. Велика Васильківська, 72</p>
+              </div>
+
+              <div>
+                <small>Години роботи</small>
+                <p>Пн–Пт · 09:00–18:00</p>
+                <p>Сб · за домовленістю</p>
+              </div>
+
+            </address>
+
+            <p class="note">
+              Демонстраційні контакти.
+              Адреса використана для прикладу.
+            </p>
+
+          </div>
+
+          <div class="map">
+
+            <iframe
+              title="Розташування демонстраційного офісу в Києві"
+              src="https://maps.google.com/maps?q=Velyka%20Vasylkivska%20Street%2072%20Kyiv%20Ukraine&amp;t=&amp;z=15&amp;ie=UTF8&amp;iwloc=&amp;output=embed"
+              width="900"
+              height="550"
+              loading="lazy"
+              referrerpolicy="no-referrer-when-downgrade"
+              allowfullscreen
+            ></iframe>
+
+            <a
+              class="button map-link"
+              href="https://www.google.com/maps/search/?api=1&amp;query=Velyka+Vasylkivska+72+Kyiv+Ukraine"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Відкрити на карті
+
+              <svg class="arrow" aria-hidden="true">
+                <use href="#arrow-up-right"/>
+              </svg>
+            </a>
+
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- FOOTER -->
+
+  <footer class="footer">
+    <div class="wrap">
+
+      <div class="footer-top">
+
+        <a href="#top" class="brand">
+          <svg aria-hidden="true">
+            <use href="#logo"/>
+          </svg>
+          ОСНОВА
+        </a>
+
+        <a href="#top" class="back-top">
+          Нагору
+
+          <svg aria-hidden="true">
+            <use href="#arrow-right"/>
+          </svg>
+        </a>
+
+      </div>
+
+      <div class="footer-bottom">
+        <p>
+          © <span id="year">2026</span> ОСНОВА.
+          Демонстраційний проєкт.
+        </p>
+
+        <div class="footer-links">
+          <button data-legal="terms">Умови використання</button>
+          <button data-legal="privacy">Політика конфіденційності</button>
+        </div>
+      </div>
+
+    </div>
+  </footer>
+
+  <!-- MOBILE STICKY CTA -->
+
+  <div class="mobile-cta" id="mobileCTA" aria-hidden="true">
+    <a
+      href="#calculator"
+      class="button button-accent"
+      tabindex="-1"
+    >
+      Розрахувати вартість
+
+      <svg class="arrow" aria-hidden="true">
+        <use href="#arrow-up-right"/>
+      </svg>
+    </a>
+  </div>
+
+  <!-- GALLERY -->
+
+  <dialog
+    class="gallery"
+    id="gallery"
+    aria-labelledby="galleryTitle"
+  >
+    <div class="gallery-header">
+
+      <h2 id="galleryTitle">Обрій</h2>
+
+      <button
+        class="icon-close"
+        data-close
+        aria-label="Закрити галерею"
+      >
+        <svg width="28" height="28" aria-hidden="true">
+          <use href="#close"/>
+        </svg>
+      </button>
+
+    </div>
+
+    <div class="gallery-visual" id="galleryVisual">
+      <img
+        id="galleryImage"
+        width="1920"
+        height="1280"
+        loading="lazy"
+        alt=""
+      >
+    </div>
+
+    <div class="gallery-footer">
+
+      <p id="galleryCaption" aria-live="polite"></p>
+
+      <div class="gallery-nav">
+
+        <button
+          class="icon-button previous"
+          id="galleryPrev"
+          aria-label="Попередня фотографія"
+        >
+          <svg aria-hidden="true">
+            <use href="#arrow-right"/>
+          </svg>
+        </button>
+
+        <span class="technical" id="galleryCounter">
+          01 / 03
+        </span>
+
+        <button
+          class="icon-button"
+          id="galleryNext"
+          aria-label="Наступна фотографія"
+        >
+          <svg aria-hidden="true">
+            <use href="#arrow-right"/>
+          </svg>
+        </button>
+
+      </div>
+
+    </div>
+  </dialog>
+
+  <!-- LEGAL -->
+
+  <dialog
+    class="legal"
+    id="legalDialog"
+    aria-labelledby="legalTitle"
+  >
+    <div class="legal-header">
+
+      <h2 id="legalTitle">Умови використання</h2>
+
+      <button
+        class="icon-close"
+        data-close
+        aria-label="Закрити вікно"
+      >
+        <svg width="26" height="26" aria-hidden="true">
+          <use href="#close"/>
+        </svg>
+      </button>
+
+    </div>
+
+    <div class="legal-content" id="legalContent"></div>
+  </dialog>
+
+  <script>
+    "use strict";
+
+    /* =========================================================
+       01. UTILITIES
+    ========================================================= */
+
+    const $ = (selector, context = document) =>
+      context.querySelector(selector);
+
+    const $$ = (selector, context = document) =>
+      Array.from(context.querySelectorAll(selector));
+
+    const clamp = (value, min = 0, max = 1) =>
+      Math.min(max, Math.max(min, value));
+
+    const smoothstep = value => {
+      const t = clamp(value);
+      return t * t * (3 - 2 * t);
+    };
+
+    const segment = (value, start, end) =>
+      smoothstep((value - start) / (end - start));
+
+    const pad = number =>
+      String(number).padStart(2, "0");
+
+    const motionPreference =
+      window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    const scrollBehavior = () =>
+      motionPreference.matches ? "auto" : "smooth";
+
+    const numberFormatter = new Intl.NumberFormat("uk-UA", {
+      maximumFractionDigits: 0
+    });
+
+    const money = value =>
+      numberFormatter.format(Math.round(value));
+
+    const unsplash = (id, width = 1920, quality = 83) =>
+      `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${width}&q=${quality}`;
+
+    $("#year").textContent = new Date().getFullYear();
+
+    /* =========================================================
+       02. SCENE DATA
+    ========================================================= */
+
+    const stages = [
+      {
+        file: "https://images.unsplash.com/photo-1787672358468-7c872a7f75eb?auto=format&fit=crop&w=2100&q=82",
+        category: "Ділянка",
+        title: "З першого<br>каменя",
+        description:
+          "Перевіряємо ґрунт і розмічаємо контур вашого майбутнього дому.",
+        duration: "1 тиждень",
+        fallback: [
+          "1441974231531-c6227db76b6e",
+          "1473448912268-2022ce9509d8"
+        ]
+      },
+
+      {
+        file: "https://images.unsplash.com/photo-1610079732357-0d20c1a98ceb?auto=format&fit=crop&w=2100&q=82",
+        category: "Основа будинку",
+        title: "Фундамент",
+        description:
+          "Готуємо основу, монтуємо арматуру та заливаємо бетон.",
+        duration: "2–3 тижні",
+        fallback: [
+          "1504307651254-35680f356dfd",
+          "1503387762-592deb58ef4e"
+        ]
+      },
+
+      {
+        file: "https://images.unsplash.com/photo-1787672358088-f7e61be9f7c9?auto=format&fit=crop&w=2100&q=82",
+        category: "Конструктив",
+        title: "Стіни",
+        description:
+          "Зводимо несучі стіни, перегородки та готуємо віконні прорізи.",
+        duration: "4–6 тижнів",
+        fallback: [
+          "1503387762-592deb58ef4e",
+          "1541888946425-d81bb19240f5"
+        ]
+      },
+
+      {
+        file: "https://images.unsplash.com/photo-1787672357923-ab85681ab58c?auto=format&fit=crop&w=2100&q=82",
+        category: "Тепловий контур",
+        title: "Дах і вікна",
+        description:
+          "Завершуємо покрівлю, встановлюємо скління та вхідні двері.",
+        duration: "3–4 тижні",
+        fallback: [
+          "1600585154340-be6161a56a0c",
+          "1600596542815-ffad4c1539a9"
+        ]
+      },
+
+      {
+        file: "https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=2100&q=82",
+        category: "Готовий будинок",
+        title: "ОСНОВА",
+        description:
+          "Перевіряємо інженерні системи та передаємо вам ключі.",
+        duration: "5–8 місяців загалом",
+        fallback: [
+          "1613490493576-7fde63acd811",
+          "1600047509807-ba8f99d2cdde"
+        ]
+      }
+    ];
+
+    const story = $("#story");
+    const scene = $("#scene");
+    const camera = $("#sceneCamera");
+
+    const sceneCopy = $("#sceneCopy");
+    const sceneTitle = $("#sceneTitle");
+    const sceneFinalCTA = $("#sceneFinalCTA");
+
+    const sceneFrames = $$(".scene-frame");
+    const timelineButtons = $$(".timeline button");
+
+    const stageNumber = $("#stageNumber");
+    const stageCategory = $("#stageCategory");
+    const stageDescription = $("#stageDescription");
+    const stageDuration = $("#stageDuration");
+
+    const progressText = $("#progressText");
+    const scrollPromptText = $("#scrollPromptText");
+    const fallbackLabel = $("#fallbackLabel");
+
+    const frameState = stages.map((stage, index) => ({
+      element: sceneFrames[index],
+      loaded: false,
+      loading: false,
+      fallback: false,
+      failed: false,
+      availableAt: 0,
+      attempts: 0
+    }));
+
+    let currentProgress = 0;
+    let targetProgress = 0;
+
+    let activeStage = -1;
+    let storyTop = 0;
+    let storyDistance = 1;
+
+    let animationFramePending = false;
+    let lastFrameTime = 0;
+
+    let currentProgressPercent = -1;
+
+    /* =========================================================
+       03. IMAGE LOADING AND FALLBACK
+    ========================================================= */
+
+    function prepareFrame(index) {
+      if (index < 0 || index >= stages.length) return;
+
+      const state = frameState[index];
+      const stage = stages[index];
+
+      if (state.loaded || state.loading || state.failed) return;
+
+      state.loading = true;
+
+      const image = state.element;
+
+      image.fetchPriority = index <= 1 ? "high" : "auto";
+
+      function ready() {
+        if (state.loaded) return;
+
+        const finish = () => {
+          if (state.loaded) return;
+
+          state.loaded = true;
+          state.loading = false;
+          state.availableAt = performance.now();
+
+          image.removeEventListener("load", ready);
+          image.removeEventListener("error", failed);
+
+          requestSceneFrame();
+
+          if (index === 0) {
+            prepareFrame(1);
+          }
+        };
+
+        if (typeof image.decode === "function") {
+          image.decode().then(finish).catch(() => {
+            if (image.naturalWidth > 0) {
+              finish();
+            } else {
+              failed();
+            }
+          });
+        } else {
+          finish();
+        }
+      }
+
+      function failed() {
+        if (state.loaded) return;
+
+        if (state.attempts < stage.fallback.length) {
+          const photoID = stage.fallback[state.attempts];
+
+          state.attempts += 1;
+          state.fallback = true;
+
+          image.classList.add("fallback");
+
+          image.src = unsplash(
+            photoID,
+            window.innerWidth < 768 ? 1300 : 2100,
+            83
+          );
+
+          return;
+        }
+
+        state.loading = false;
+        state.failed = true;
+
+        image.removeEventListener("load", ready);
+        image.removeEventListener("error", failed);
+
+        image.style.opacity = "0";
+
+        requestSceneFrame();
+
+        if (index + 1 < stages.length) {
+          prepareFrame(index + 1);
+        }
+      }
+
+      image.addEventListener("load", ready);
+      image.addEventListener("error", failed);
+
+      if (index === 0 && image.hasAttribute("src")) {
+        if (image.complete) {
+          if (image.naturalWidth > 0) {
+            ready();
+          } else {
+            failed();
+          }
+        }
+      } else {
+        image.src = stage.file;
+      }
+    }
+
+    function loadOrdinaryImageFallback(image, photoIDs) {
+      let attempt = 0;
+
+      function tryFallback() {
+        if (attempt >= photoIDs.length) {
+          image.removeEventListener("error", tryFallback);
+          return;
+        }
+
+        image.classList.add("fallback");
+
+        image.removeAttribute("srcset");
+
+        image.src = unsplash(
+          photoIDs[attempt],
+          window.innerWidth < 768 ? 1100 : 1920
+        );
+
+        attempt += 1;
+      }
+
+      image.addEventListener("error", tryFallback);
+
+      if (
+        image.getAttribute("src") &&
+        image.complete &&
+        image.naturalWidth === 0
+      ) {
+        tryFallback();
+      }
+    }
+
+    loadOrdinaryImageFallback($("#eveningImage"), [
+      "1600585154340-be6161a56a0c",
+      "1613490493576-7fde63acd811"
+    ]);
+
+    loadOrdinaryImageFallback($("#processImage"), [
+      "1503387762-592deb58ef4e",
+      "1541888946425-d81bb19240f5"
+    ]);
+
+    $$("[data-standard-fallback]").forEach(image => {
+      loadOrdinaryImageFallback(image, [
+        "1600585154340-be6161a56a0c",
+        "1600596542815-ffad4c1539a9",
+        "1613490493576-7fde63acd811"
+      ]);
+    });
+
+    /* =========================================================
+       04. RENDERING THE CROSSFADE
+    ========================================================= */
+
+    function displayFrames(progress) {
+      const loaded = [];
+
+      frameState.forEach((state, index) => {
+        if (state.loaded) loaded.push(index);
+      });
+
+      if (!loaded.length) return;
+
+      const baseIndex = Math.floor(progress);
+
+      prepareFrame(baseIndex);
+      prepareFrame(baseIndex + 1);
+
+      if (baseIndex > 0) {
+        prepareFrame(baseIndex - 1);
+      }
+
+      let lower = loaded[0];
+      let upper = loaded[loaded.length - 1];
+
+      for (const index of loaded) {
+        if (index <= progress) {
+          lower = index;
+        }
+
+        if (index >= progress) {
+          upper = index;
+          break;
+        }
+      }
+
+      if (progress < loaded[0]) {
+        lower = loaded[0];
+        upper = loaded[0];
+      }
+
+      if (progress > loaded[loaded.length - 1]) {
+        lower = loaded[loaded.length - 1];
+        upper = lower;
+      }
+
+      let blend = 0;
+
+      if (upper !== lower) {
+        const fraction = (progress - lower) / (upper - lower);
+
+        blend = segment(fraction, .18, .82);
+      }
+
+      if (motionPreference.matches) {
+        const nearest = loaded.reduce((closest, candidate) => {
+          return Math.abs(candidate - progress) <
+            Math.abs(closest - progress)
+            ? candidate
+            : closest;
+        }, loaded[0]);
+
+        lower = nearest;
+        upper = nearest;
+        blend = 0;
+      }
+
+      frameState.forEach((state, index) => {
+        let opacity = 0;
+
+        if (index === lower) {
+          opacity = 1;
+        } else if (index === upper) {
+          opacity = blend;
+        }
+
+        const value = String(Number(opacity.toFixed(4)));
+
+        if (state.element.style.opacity !== value) {
+          state.element.style.opacity = value;
+        }
+      });
+
+      const usingFallback =
+        frameState[lower].fallback ||
+        (
+          upper !== lower &&
+          blend > .05 &&
+          frameState[upper].fallback
+        );
+
+      fallbackLabel.hidden = !usingFallback;
+    }
+
+    function updateSceneText(index) {
+      if (index === activeStage) return;
+
+      activeStage = index;
+
+      const stage = stages[index];
+
+      stageNumber.textContent = pad(index + 1);
+      stageCategory.textContent = stage.category;
+
+      sceneTitle.classList.toggle("final", index === 4);
+
+      if (index === 4) {
+        sceneTitle.textContent = stage.title;
+      } else {
+        sceneTitle.innerHTML =
+          stage.title + '<span class="accent-dot">.</span>';
+      }
+
+      stageDescription.textContent = stage.description;
+      stageDuration.textContent = stage.duration;
+
+      sceneFinalCTA.hidden = index !== 4;
+
+      scrollPromptText.textContent = index === 4
+        ? "Далі про компанію"
+        : "Гортайте, щоб побудувати";
+
+      timelineButtons.forEach((button, buttonIndex) => {
+        if (buttonIndex === index) {
+          button.setAttribute("aria-current", "step");
+        } else {
+          button.removeAttribute("aria-current");
+        }
+      });
+    }
+
+    function renderScene(rawProgress) {
+      let progress = clamp(rawProgress, 0, 4);
+
+      const reduced = motionPreference.matches;
+
+      if (reduced) {
+        progress = Math.round(progress);
+      }
+
+      const index = Math.min(4, Math.floor(progress + .5));
+
+      prepareFrame(index);
+      prepareFrame(index + 1);
+
+      displayFrames(progress);
+
+      /*
+        Shared camera transform keeps all source frames aligned.
+        The same scale is applied to the whole stack.
+      */
+
+      const scale = reduced
+        ? 1
+        : 1.002 + progress * .014;
+
+      camera.style.transform = `scale(${scale.toFixed(5)})`;
+
+      /*
+        Fade the old text before the midpoint.
+        At the midpoint the text is fully transparent.
+        Only then is the content replaced.
+      */
+
+      const distanceFromCenter = Math.abs(progress - index);
+
+      const copyOpacity = reduced
+        ? 1
+        : 1 - segment(distanceFromCenter, .31, .47);
+
+      sceneCopy.style.opacity = String(copyOpacity);
+
+      updateSceneText(index);
+
+      const translate = reduced
+        ? 0
+        : (progress - index) * -15;
+
+      sceneCopy.style.transform =
+        `translate3d(0, ${translate.toFixed(2)}px, 0)`;
+
+      const finalCTAActive = index === 4 && copyOpacity > .65;
+
+      sceneFinalCTA.tabIndex = finalCTAActive ? 0 : -1;
+
+      sceneFinalCTA.style.pointerEvents =
+        finalCTAActive ? "auto" : "none";
+
+      timelineButtons.forEach((button, buttonIndex) => {
+        let fill = clamp(progress - buttonIndex + .18);
+
+        if (buttonIndex < index) {
+          fill = 1;
+        }
+
+        if (buttonIndex === 4) {
+          fill = segment(progress, 3.5, 4);
+        }
+
+        button.style.setProperty("--progress", fill.toFixed(4));
+      });
+
+      const percent = Math.round(progress / 4 * 100);
+
+      if (percent !== currentProgressPercent) {
+        currentProgressPercent = percent;
+        progressText.textContent = `${pad(percent)}%`;
+      }
+    }
+
+    /* =========================================================
+       05. SCROLL ENGINE
+    ========================================================= */
+
+    function requestSceneFrame() {
+      if (animationFramePending) return;
+
+      animationFramePending = true;
+      requestAnimationFrame(animateScene);
+    }
+
+    function animateScene(time) {
+      animationFramePending = false;
+
+      const elapsed = lastFrameTime
+        ? Math.min(48, time - lastFrameTime)
+        : 16.67;
+
+      lastFrameTime = time;
+
+      const distance = targetProgress - currentProgress;
+
+      if (motionPreference.matches) {
+        currentProgress = targetProgress;
+      } else {
+        const smoothing = 1 - Math.exp(-elapsed / 84);
+
+        currentProgress += distance * smoothing;
+      }
+
+      if (Math.abs(targetProgress - currentProgress) < .0007) {
+        currentProgress = targetProgress;
+      }
+
+      renderScene(currentProgress);
+
+      if (currentProgress !== targetProgress) {
+        requestSceneFrame();
+      }
+    }
+
+    function measureStory() {
+      storyTop = story.getBoundingClientRect().top + window.scrollY;
+
+      storyDistance = Math.max(
+        1,
+        story.offsetHeight - scene.offsetHeight
+      );
+
+      readScroll();
+    }
+
+    function readScroll() {
+      const localScroll = window.scrollY - storyTop;
+
+      /*
+        4 stages of movement plus a short hold at the end.
+      */
+
+      targetProgress = clamp(
+        localScroll / storyDistance * 4.35,
+        0,
+        4
+      );
+
+      const nextIndex = Math.floor(targetProgress) + 1;
+
+      prepareFrame(nextIndex);
+
+      if (
+        Math.abs(currentProgress - targetProgress) > .0001 ||
+        activeStage === -1
+      ) {
+        requestSceneFrame();
+      }
+
+      updateMobileCTA();
+    }
+
+    timelineButtons.forEach(button => {
+      button.addEventListener("click", () => {
+        const index = Number(button.dataset.stage);
+
+        prepareFrame(index);
+        prepareFrame(index + 1);
+
+        const scrollPosition =
+          storyTop + storyDistance * (
+            index === 4
+              ? 4.08 / 4.35
+              : index / 4.35
+          );
+
+        window.scrollTo({
+          top: scrollPosition,
+          behavior: scrollBehavior()
+        });
+      });
+    });
+
+    /*
+      Load the first two frames immediately.
+      Remaining local images are prepared during idle time.
+    */
+
+    prepareFrame(0);
+    prepareFrame(1);
+
+    const idle = window.requestIdleCallback
+      ? callback => window.requestIdleCallback(callback, {timeout: 2400})
+      : callback => window.setTimeout(callback, 800);
+
+    idle(() => {
+      prepareFrame(2);
+
+      window.setTimeout(() => {
+        prepareFrame(3);
+      }, 450);
+
+      window.setTimeout(() => {
+        prepareFrame(4);
+      }, 950);
+    });
+
+    /* =========================================================
+       06. PACKAGE TABLE
+    ========================================================= */
+
+    const comparisonData = [
+      ["Робочий проєкт", true, true, true],
+      ["Фундамент", true, true, true],
+      ["Стіни та перекриття", true, true, true],
+      ["Покрівля", true, true, true],
+      ["Вікна та вхідні двері", false, true, true],
+      ["Утеплення", false, true, true],
+      ["Оздоблення фасаду", false, true, true],
+      ["Опалення, електрика, вода", false, false, true],
+      ["Чистове оздоблення", false, false, true],
+      ["Сантехніка та освітлення", false, false, true]
+    ];
+
+    const comparisonRows = $("#comparisonRows");
+
+    comparisonData.forEach(row => {
+      const tr = document.createElement("tr");
+
+      const label = document.createElement("th");
+
+      label.scope = "row";
+      label.textContent = row[0];
+
+      tr.appendChild(label);
+
+      row.slice(1).forEach(included => {
+        const cell = document.createElement("td");
+        const indicator = document.createElement("span");
+
+        indicator.className = included ? "included" : "excluded";
+
+        indicator.setAttribute("role", "img");
+
+        indicator.setAttribute(
+          "aria-label",
+          included ? "Входить" : "Не входить"
+        );
+
+        cell.appendChild(indicator);
+        tr.appendChild(cell);
+      });
+
+      comparisonRows.appendChild(tr);
+    });
+
+    /* =========================================================
+       07. CALCULATOR
+    ========================================================= */
+
+    const packageData = {
+      box: {
+        name: "Коробка",
+        price: 15900,
+        minimum: 2,
+        maximum: 3
+      },
+
+      warm: {
+        name: "Тепла коробка",
+        price: 23500,
+        minimum: 3,
+        maximum: 5
+      },
+
+      full: {
+        name: "Під ключ",
+        price: 35800,
+        minimum: 5,
+        maximum: 8
+      }
+    };
+
+    const areaInput = $("#area");
+
+    function calculate() {
+      const area = Number(areaInput.value);
+
+      const selectedPackage =
+        $('input[name="package"]:checked').value;
+
+      const floors = Number(
+        $('input[name="floors"]:checked').value
+      );
+
+      const data = packageData[selectedPackage];
+
+      const floorMultiplier = floors === 2 ? 1.07 : 1;
+
+      const pricePerMeter = Math.round(
+        data.price * floorMultiplier
+      );
+
+      const total = pricePerMeter * area;
+
+      let extraMonths = floors === 2 ? 1 : 0;
+
+      if (area >= 190) {
+        extraMonths += 1;
+      }
+
+      if (area >= 250) {
+        extraMonths += 1;
+      }
+
+      if (area <= 95 && selectedPackage !== "box") {
+        extraMonths -= 1;
+      }
+
+      const minimum = Math.max(
+        2,
+        data.minimum + extraMonths
+      );
+
+      const maximum = Math.max(
+        minimum + 1,
+        data.maximum + extraMonths
+      );
+
+      $("#areaValue").textContent = area;
+
+      $("#totalPrice").textContent = money(total);
+
+      $("#meterPrice").textContent =
+        `${money(pricePerMeter)} грн`;
+
+      $("#resultDuration").textContent =
+        `${minimum}–${maximum} міс.`;
+
+      const fill = (
+        area - Number(areaInput.min)
+      ) / (
+        Number(areaInput.max) - Number(areaInput.min)
+      ) * 100;
+
+      areaInput.style.setProperty("--fill", `${fill}%`);
+
+      areaInput.setAttribute(
+        "aria-valuetext",
+        `${area} квадратних метрів`
+      );
+
+      $("#formPackage").value = data.name;
+      $("#formFloors").value = floors;
+    }
+
+    areaInput.addEventListener("input", calculate);
+
+    $$('.calculator-controls input[type="radio"]').forEach(input => {
+      input.addEventListener("change", calculate);
+    });
+
+    $$(".choose-package").forEach(button => {
+      button.addEventListener("click", () => {
+        const packageName = button.dataset.package;
+
+        const radio = $(
+          `input[name="package"][value="${packageName}"]`
+        );
+
+        radio.checked = true;
+
+        calculate();
+
+        $("#calculator").scrollIntoView({
+          behavior: scrollBehavior(),
+          block: "start"
+        });
+      });
+    });
+
+    $("#estimateButton").addEventListener("click", () => {
+      $("#formArea").value = areaInput.value;
+      calculate();
+    });
+
+    calculate();
+
+    /* =========================================================
+       08. PROCESS ACCORDION
+    ========================================================= */
+
+    const processSteps = [
+      {
+        name: "Знайомство",
+        time: "1 день",
+        description:
+          "Обговорюємо склад сім'ї, кількість кімнат, бюджет, розташування ділянки та бажаний час переїзду.",
+        result:
+          "Попередній бюджет і перелік наступних дій."
+      },
+
+      {
+        name: "Дослідження ділянки",
+        time: "3–7 днів",
+        description:
+          "Перевіряємо рельєф, під'їзд техніки й розміщення комунікацій. Організовуємо дослідження ґрунту.",
+        result:
+          "Висновки щодо ґрунту та рекомендації для фундаменту."
+      },
+
+      {
+        name: "Проєкт і кошторис",
+        time: "2–4 тижні",
+        description:
+          "Узгоджуємо планування, конструктивні рішення та матеріали. Рахуємо обсяг і вартість кожного виду робіт.",
+        result:
+          "Робочі креслення та деталізований кошторис."
+      },
+
+      {
+        name: "Договір і графік",
+        time: "2–3 дні",
+        description:
+          "Фіксуємо комплектацію, ціну, порядок платежів, етапи будівництва й умови погодження додаткових робіт.",
+        result:
+          "Підписаний договір та календар будівництва."
+      },
+
+      {
+        name: "Будівництво",
+        time: "2–8 місяців",
+        description:
+          "Виконуємо роботи за погодженим графіком. Перевіряємо приховані конструкції до їх закриття. Щоп'ятниці надсилаємо звіт із ділянки.",
+        result:
+          "Щотижневі фотозвіти, акти робіт і доступ до об'єкта."
+      },
+
+      {
+        name: "Передача ключів",
+        time: "1–3 дні",
+        description:
+          "Разом оглядаємо будинок, перевіряємо комплектацію та роботу інженерних систем. Фіксуємо зауваження, якщо вони є.",
+        result:
+          "Ключі, акт приймання, гарантійні документи та інструкції."
+      }
+    ];
+
+    const stepsContainer = $("#steps");
+
+    processSteps.forEach((step, index) => {
+      const article = document.createElement("article");
+
+      article.className = "step";
+
+      const open = index === 0;
+
+      article.innerHTML = `
+        <h3>
+          <button
+            class="step-trigger"
+            id="stepTrigger${index}"
+            aria-expanded="${open}"
+            aria-controls="stepPanel${index}"
+          >
+            <span class="step-index">
+              ${pad(index + 1)}
+            </span>
+
+            <span>
+              <span class="step-name">${step.name}</span>
+              <span class="step-time">${step.time}</span>
+            </span>
+
+            <span class="plus" aria-hidden="true"></span>
+          </button>
+        </h3>
+
+        <div
+          class="step-panel ${open ? "open" : ""}"
+          id="stepPanel${index}"
+          role="region"
+          aria-labelledby="stepTrigger${index}"
+          aria-hidden="${!open}"
+          ${open ? "" : "inert"}
+        >
+          <div>
+            <div class="step-content">
+              ${step.description}
+              <strong>
+                Ви отримуєте: ${step.result}
+              </strong>
+            </div>
+          </div>
+        </div>
+      `;
+
+      stepsContainer.appendChild(article);
+    });
+
+    const stepTriggers = $$(".step-trigger");
+
+    function setStepState(trigger, open) {
+      const panel = document.getElementById(
+        trigger.getAttribute("aria-controls")
+      );
+
+      trigger.setAttribute("aria-expanded", String(open));
+
+      panel.classList.toggle("open", open);
+      panel.setAttribute("aria-hidden", String(!open));
+      panel.inert = !open;
+    }
+
+    stepTriggers.forEach(trigger => {
+      trigger.addEventListener("click", () => {
+        const wasOpen =
+          trigger.getAttribute("aria-expanded") === "true";
+
+        stepTriggers.forEach(other => {
+          setStepState(other, false);
+        });
+
+        if (!wasOpen) {
+          setStepState(trigger, true);
+        }
+      });
+    });
+
+    /* =========================================================
+       09. REVIEWS
+    ========================================================= */
+
+    const reviews = [
+      {
+        text:
+          "Найбільше хвилювалися, що ціна виросте в процесі. Доплатили тільки за терасу, яку самі вирішили збільшити.",
+        name: "Олена та Андрій",
+        details: "Буча · 142 м² · 2025 рік"
+      },
+
+      {
+        text:
+          "Ми жили в іншому місті й приїжджали раз на місяць. Щоп'ятниці отримували фото, навіть коли на ділянці просто чекали на бетон.",
+        name: "Марина",
+        details: "Ворзель · 116 м² · 2024 рік"
+      },
+
+      {
+        text:
+          "Ще на етапі проєкту нам показали, на чому можна заощадити без змін у плануванні. Цих грошей вистачило на облаштування кухні.",
+        name: "Ігор та Наталя",
+        details: "Гнідин · 218 м² · 2025 рік"
+      }
+    ];
+
+    let currentReview = 0;
+
+    function changeReview(direction) {
+      currentReview = (
+        currentReview + direction + reviews.length
+      ) % reviews.length;
+
+      const review = reviews[currentReview];
+
+      $("#reviewText").textContent = review.text;
+      $("#reviewName").textContent = review.name;
+      $("#reviewDetails").textContent = review.details;
+
+      $("#reviewCounter").textContent =
+        `${pad(currentReview + 1)} / ${pad(reviews.length)}`;
+
+      const content = $("#reviewContent");
+
+      if (!motionPreference.matches) {
+        content.classList.remove("enter");
+
+        void content.offsetWidth;
+
+        content.classList.add("enter");
+      }
+    }
+
+    $("#prevReview").addEventListener("click", () => {
+      changeReview(-1);
+    });
+
+    $("#nextReview").addEventListener("click", () => {
+      changeReview(1);
+    });
+
+    /* =========================================================
+       10. DIALOG MANAGEMENT
+    ========================================================= */
+
+    let previousFocus = null;
+
+    function openDialog(dialog) {
+      if (dialog.open) return;
+
+      previousFocus = document.activeElement;
+
+      dialog.showModal();
+
+      document.body.classList.add("locked");
+    }
+
+    function closeDialog(dialog) {
+      if (dialog.open) {
+        dialog.close();
+      }
+    }
+
+    $$("dialog").forEach(dialog => {
+      dialog.addEventListener("close", () => {
+        if (!$("dialog[open]")) {
+          document.body.classList.remove("locked");
+
+          if (previousFocus && previousFocus.isConnected) {
+            previousFocus.focus({
+              preventScroll: true
+            });
+          }
+
+          previousFocus = null;
+        }
+      });
+
+      dialog.addEventListener("click", event => {
+        if (
+          event.target === dialog &&
+          dialog.classList.contains("legal")
+        ) {
+          const rect = dialog.getBoundingClientRect();
+
+          const outside =
+            event.clientX < rect.left ||
+            event.clientX > rect.right ||
+            event.clientY < rect.top ||
+            event.clientY > rect.bottom;
+
+          if (outside) {
+            closeDialog(dialog);
+          }
+        }
+      });
+    });
+
+    $$("[data-close]").forEach(button => {
+      button.addEventListener("click", () => {
+        const dialog = button.closest("dialog");
+        closeDialog(dialog);
+      });
+    });
+
+    /* =========================================================
+       11. MOBILE MENU
+    ========================================================= */
+
+    const mobileMenu = $("#mobileMenu");
+
+    $("#menuOpen").addEventListener("click", () => {
+      openDialog(mobileMenu);
+    });
+
+    $$("#mobileMenu a").forEach(link => {
+      link.addEventListener("click", event => {
+        const targetID = link.getAttribute("href");
+
+        if (!targetID.startsWith("#")) return;
+
+        event.preventDefault();
+
+        closeDialog(mobileMenu);
+
+        requestAnimationFrame(() => {
+          const destination = $(targetID);
+
+          if (destination) {
+            destination.scrollIntoView({
+              behavior: scrollBehavior(),
+              block: "start"
+            });
+          }
+        });
+      });
+    });
+
+    /* =========================================================
+       12. FULLSCREEN PROJECT GALLERY
+    ========================================================= */
+
+    const projects = [
+      {
+        title: "Обрій",
+        description: "Козин · 186 м²",
+        photos: [
+          {
+            id: "1613490493576-7fde63acd811",
+            alt: "Сучасний будинок із плоским дахом"
+          },
+          {
+            id: "1600210492486-724fe5c67fb0",
+            alt: "Світла вітальня з великими вікнами"
+          },
+          {
+            id: "1556912172-45b7abe8b7e1",
+            alt: "Кухня з природним освітленням"
+          }
+        ]
+      },
+
+      {
+        title: "Тиша",
+        description: "Буча · 142 м²",
+        photos: [
+          {
+            id: "1600596542815-ffad4c1539a9",
+            alt: "Фасад приватного будинку"
+          },
+          {
+            id: "1600607687920-4e2a09cf159d",
+            alt: "Інтер'єр житлової кімнати"
+          },
+          {
+            id: "1600566753086-00f18fb6b3ea",
+            alt: "Кімната у світлих відтінках"
+          }
+        ]
+      },
+
+      {
+        title: "Сосни",
+        description: "Ворзель · 116 м²",
+        photos: [
+          {
+            id: "1600585154340-be6161a56a0c",
+            alt: "Заміський приватний будинок"
+          },
+          {
+            id: "1600607687939-ce8a6c25118c",
+            alt: "Житлова зона з природними матеріалами"
+          },
+          {
+            id: "1600210492493-0946911123ea",
+            alt: "Простора вітальня"
+          }
+        ]
+      },
+
+      {
+        title: "Південь",
+        description: "Гнідин · 218 м²",
+        photos: [
+          {
+            id: "1600047509807-ba8f99d2cdde",
+            alt: "Фасад великого приватного будинку"
+          },
+          {
+            id: "1600607687644-c7171b42498f",
+            alt: "Сучасна житлова кімната"
+          },
+          {
+            id: "1600566753190-17f0baa2a6c3",
+            alt: "Інтер'єр у нейтральних відтінках"
+          }
+        ]
+      }
+    ];
+
+    const gallery = $("#gallery");
+    const galleryImage = $("#galleryImage");
+
+    let currentProject = 0;
+    let currentPhoto = 0;
+    let galleryRequest = 0;
+
+    function renderGallery() {
+      const project = projects[currentProject];
+      const photo = project.photos[currentPhoto];
+
+      const requestID = ++galleryRequest;
+
+      $("#galleryTitle").textContent = project.title;
+
+      $("#galleryCaption").textContent = project.description;
+
+      $("#galleryCounter").textContent =
+        `${pad(currentPhoto + 1)} / ${pad(project.photos.length)}`;
+
+      const preload = new Image();
+
+      const source = unsplash(photo.id, 2000, 87);
+
+      preload.onload = () => {
+        if (requestID !== galleryRequest) return;
+
+        galleryImage.alt = photo.alt;
+        galleryImage.src = source;
+
+        if (!motionPreference.matches) {
+          galleryImage.classList.remove("enter");
+
+          void galleryImage.offsetWidth;
+
+          galleryImage.classList.add("enter");
+        }
+      };
+
+      preload.onerror = () => {
+        if (requestID !== galleryRequest) return;
+
+        galleryImage.alt = "Резервна фотографія приватного будинку";
+
+        galleryImage.src = unsplash(
+          "1600585154340-be6161a56a0c",
+          1800
+        );
+      };
+
+      preload.src = source;
+
+      const nextIndex =
+        (currentPhoto + 1) % project.photos.length;
+
+      const next = new Image();
+
+      next.src = unsplash(
+        project.photos[nextIndex].id,
+        2000,
+        87
+      );
+    }
+
+    function changePhoto(direction) {
+      const numberOfPhotos =
+        projects[currentProject].photos.length;
+
+      currentPhoto = (
+        currentPhoto + direction + numberOfPhotos
+      ) % numberOfPhotos;
+
+      renderGallery();
+    }
+
+    $$(".project-button").forEach(button => {
+      button.addEventListener("click", () => {
+        currentProject = Number(button.dataset.project);
+        currentPhoto = 0;
+
+        galleryImage.removeAttribute("src");
+
+        openDialog(gallery);
+        renderGallery();
+      });
+    });
+
+    $("#galleryPrev").addEventListener("click", () => {
+      changePhoto(-1);
+    });
+
+    $("#galleryNext").addEventListener("click", () => {
+      changePhoto(1);
+    });
+
+    gallery.addEventListener("keydown", event => {
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        changePhoto(-1);
+      }
+
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        changePhoto(1);
+      }
+    });
+
+    let swipeX = 0;
+    let swipeY = 0;
+
+    $("#galleryVisual").addEventListener("touchstart", event => {
+      swipeX = event.changedTouches[0].clientX;
+      swipeY = event.changedTouches[0].clientY;
+    }, {passive: true});
+
+    $("#galleryVisual").addEventListener("touchend", event => {
+      const deltaX =
+        event.changedTouches[0].clientX - swipeX;
+
+      const deltaY =
+        event.changedTouches[0].clientY - swipeY;
+
+      if (
+        Math.abs(deltaX) > 55 &&
+        Math.abs(deltaX) > Math.abs(deltaY) * 1.3
+      ) {
+        changePhoto(deltaX > 0 ? -1 : 1);
+      }
+    }, {passive: true});
+
+    /* =========================================================
+       13. LEGAL DOCUMENTS
+    ========================================================= */
+
+    const legalDocuments = {
+      terms: {
+        title: "Умови використання",
+        content: `
+          <p>
+            ОСНОВА є демонстраційним вебпроєктом вигаданої
+            будівельної компанії. Сайт створено для презентації
+            дизайну та функціональних можливостей.
+          </p>
+
+          <h3>Інформація про послуги</h3>
+
+          <p>
+            Ціни, характеристики будинків, строки, гарантійні
+            умови та показники діяльності наведені для прикладу
+            і не є публічною офертою.
+          </p>
+
+          <h3>Калькулятор</h3>
+
+          <p>
+            Результати розрахунку мають ознайомчий характер.
+            Вони не замінюють проєктну документацію, дослідження
+            ділянки або будівельний кошторис.
+          </p>
+
+          <h3>Фотографії та відгуки</h3>
+
+          <p>
+            Фотографії, назви проєктів і відгуки використовуються
+            в демонстраційних цілях. Вони не підтверджують фактичне
+            виконання робіт компанією ОСНОВА.
+          </p>
+        `
+      },
+
+      privacy: {
+        title: "Політика конфіденційності",
+        content: `
+          <p>
+            Цей сайт є демонстраційним і не має власного сервера
+            для приймання або збереження заявок.
+          </p>
+
+          <h3>Дані форми</h3>
+
+          <p>
+            Ім'я, телефон, площа будинку та інші введені відомості
+            використовуються лише для демонстрації роботи форми
+            у вашому браузері.
+          </p>
+
+          <h3>Передача даних</h3>
+
+          <p>
+            Під час натискання кнопки відправлення контактні дані
+            не надсилаються на сервер і не записуються у власну
+            базу даних сайту.
+          </p>
+
+          <h3>Зовнішні сервіси</h3>
+
+          <p>
+            Для завантаження шрифтів, фотографій та карти сайт
+            звертається до Google Fonts, Unsplash і Google Maps.
+            Ці сервіси можуть отримувати технічні дані браузера
+            відповідно до власних політик конфіденційності.
+          </p>
+
+          <h3>Зберігання інформації</h3>
+
+          <p>
+            Сайт не записує введені у форму відомості в localStorage
+            та не встановлює власних аналітичних cookies.
+          </p>
+        `
+      }
+    };
+
+    $$("[data-legal]").forEach(button => {
+      button.addEventListener("click", () => {
+        const data = legalDocuments[button.dataset.legal];
+
+        $("#legalTitle").textContent = data.title;
+        $("#legalContent").innerHTML = data.content;
+
+        openDialog($("#legalDialog"));
+
+        $("#legalDialog").scrollTop = 0;
+      });
+    });
+
+    /* =========================================================
+       14. DEMONSTRATION FORM
+    ========================================================= */
+
+    const leadForm = $("#leadForm");
+    const phoneInput = $("#phone");
+    const formSuccess = $("#formSuccess");
+
+    const nameInput = $('input[name="name"]', leadForm);
+
+    function validatePhone() {
+      const digits = phoneInput.value.replace(/\D/g, "");
+
+      if (!phoneInput.value.trim()) {
+        phoneInput.setCustomValidity("");
+        return;
+      }
+
+      if (digits.length < 10 || digits.length > 15) {
+        phoneInput.setCustomValidity(
+          "Введіть номер телефону, що містить від 10 до 15 цифр."
+        );
+      } else {
+        phoneInput.setCustomValidity("");
+      }
+    }
+
+    phoneInput.addEventListener("input", () => {
+      phoneInput.value = phoneInput.value.replace(
+        /[^\d+()\s-]/g,
+        ""
+      );
+
+      validatePhone();
+    });
+
+    nameInput.addEventListener("input", () => {
+      const invalid =
+        nameInput.value.length > 0 &&
+        nameInput.value.trim().length < 2;
+
+      nameInput.setCustomValidity(
+        invalid ? "Будь ласка, введіть ваше ім'я." : ""
+      );
+    });
+
+    leadForm.addEventListener("submit", event => {
+      event.preventDefault();
+
+      validatePhone();
+
+      if (!leadForm.reportValidity()) return;
+
+      leadForm.hidden = true;
+
+      formSuccess.hidden = false;
+      formSuccess.classList.add("enter");
+
+      formSuccess.focus({
+        preventScroll: true
+      });
+
+      formSuccess.scrollIntoView({
+        behavior: scrollBehavior(),
+        block: "center"
+      });
+
+      /*
+        Demo mode.
+        No fetch request and no external data submission.
+      */
+    });
+
+    $("#newApplication").addEventListener("click", () => {
+      leadForm.reset();
+
+      phoneInput.setCustomValidity("");
+      nameInput.setCustomValidity("");
+
+      formSuccess.hidden = true;
+      leadForm.hidden = false;
+
+      calculate();
+
+      nameInput.focus({
+        preventScroll: true
+      });
+    });
+
+    /* =========================================================
+       15. MOBILE STICKY BUTTON
+    ========================================================= */
+
+    const mobileCTA = $("#mobileCTA");
+    const mobileCTALink = $("a", mobileCTA);
+
+    const calculatorSection = $("#calculator");
+    const applicationSection = $("#application");
+
+    let mobileCTAVisible = false;
+
+    function toggleMobileCTA(visible) {
+      mobileCTAVisible = visible;
+
+      mobileCTA.classList.toggle("visible", visible);
+
+      mobileCTA.setAttribute(
+        "aria-hidden",
+        String(!visible)
+      );
+
+      mobileCTALink.tabIndex = visible ? 0 : -1;
+    }
+
+    function updateMobileCTA() {
+      if (window.innerWidth >= 768) {
+        if (mobileCTAVisible) {
+          toggleMobileCTA(false);
+        }
+
+        return;
+      }
+
+      const viewportHeight = window.innerHeight;
+
+      const pastStory =
+        window.scrollY >
+        storyTop + storyDistance + viewportHeight * .65;
+
+      const calculatorRect =
+        calculatorSection.getBoundingClientRect();
+
+      const applicationRect =
+        applicationSection.getBoundingClientRect();
+
+      const viewingCalculator =
+        calculatorRect.top < viewportHeight * .78 &&
+        calculatorRect.bottom > 50;
+
+      const viewingApplication =
+        applicationRect.top < viewportHeight * .82;
+
+      const shouldShow =
+        pastStory &&
+        !viewingCalculator &&
+        !viewingApplication;
+
+      if (shouldShow !== mobileCTAVisible) {
+        toggleMobileCTA(shouldShow);
+      }
+    }
+
+    /* =========================================================
+       16. INITIALIZATION
+    ========================================================= */
+
+    let resizeTimer;
+
+    window.addEventListener(
+      "scroll",
+      readScroll,
+      {passive: true}
+    );
+
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+
+      resizeTimer = setTimeout(() => {
+        measureStory();
+      }, 100);
+    }, {passive: true});
+
+    window.addEventListener("pageshow", () => {
+      measureStory();
+
+      currentProgress = targetProgress;
+
+      renderScene(currentProgress);
+    });
+
+    window.addEventListener("load", () => {
+      measureStory();
+    }, {once: true});
+
+    if (motionPreference.addEventListener) {
+      motionPreference.addEventListener("change", () => {
+        currentProgress = targetProgress;
+
+        renderScene(currentProgress);
+      });
+    }
+
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(measureStory);
+    }
+
+    measureStory();
+
+    currentProgress = targetProgress;
+
+    renderScene(currentProgress);
+  </script>
+
+</body>
+</html>
