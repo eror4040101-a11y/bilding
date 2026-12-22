@@ -209,7 +209,7 @@ function frameCam(v) {
 
 const view = { w: 1, h: 1, scale: 1 };
 const S = { T: 1, day: 3, night: 1, lift: 0, time: 0, cam: null };
-let sp = 0, shownPaid = -1, mode = '', last = 0, active = 0, on = '';
+let sp = 0, shownPaid = -1, mode = '', last = 0, active = 0, on = 'hero';
 
 function segAt(p) { let s = SEG[0]; for (const x of SEG) if (p >= x.from) s = x; return [s, clamp((p - s.from) / s.len)]; }
 
