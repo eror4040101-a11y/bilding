@@ -75,7 +75,6 @@ vec4 inHouse(vec3 P){
     float k=smoothstep(.02,.1,wx)*smoothstep(-.01,.08,roof)*smoothstep(-.02,.06,front)*smoothstep(.02,.1,back)*step(.2,l.y);
     if(k>r.x) r=vec4(k,front,min(wx,back)-.3,roof);
   }
-  r.x*=uAnim.w;
   return r;
 }
 const vec3 LAMP=vec3(1.,.53,.21);
@@ -104,14 +103,14 @@ vec3 lamps(vec3 P,vec3 N,float k){
 }
 vec3 lit(vec3 alb,vec3 P,vec3 N,vec3 V,float rough,float f0,float ao,float refl){
   vec4 h=inHouse(P+N*.09);
-  float k=h.x,nl=dot(N,uSun.xyz),sh=nl>0.?shadow(P,N,nl):0.;
+  float k=h.x*uAnim.w,nl=dot(N,uSun.xyz),sh=nl>0.?shadow(P,N,nl):0.;
   vec3 amb=mix(uGnd.rgb,uAmb.rgb,N.y*.5+.5);
   amb+=uGlow.rgb*.12*max(dot(N,normalize(vec3(uSun.x,.12,uSun.z))),0.);
   float day=exp(-max(h.y,0.)*.17);
   vec3 ain=(uAmb.rgb*(.8*day+.13)+uSunC.rgb*.045*day)*vec3(1.06,1.,.93)*(.74+.26*N.y);
   float cor=(1.-.34*exp(-max(h.z,0.)*3.2))*(1.-.2*exp(-max(h.w,0.)*2.2));
   amb=mix(amb,ain,k);
-  vec3 c=alb*(uSunC.rgb*max(nl,0.)*sh+amb*ao*mix(1.,cor,k)+lamps(P,N,k)*mix(1.,cor*ao,k));
+  vec3 c=alb*(uSunC.rgb*max(nl,0.)*sh+amb*ao*mix(1.,cor,k)+lamps(P,N,h.x)*mix(1.,cor*ao,h.x));
   float nv=max(dot(N,V),.03),F=f0+(1.-f0)*pow(1.-nv,5.);
   if(nl>0.){
     vec3 H=normalize(uSun.xyz+V);float nh=max(dot(N,H),0.),a2=rough*rough;a2*=a2;float dn=nh*nh*(a2-1.)+1.;
@@ -238,7 +237,9 @@ void main(){
   else if(m==23){float h=h11(r*71.);a=h<.2?C3(.70,.30,.18):h<.4?C3(.20,.32,.36):h<.6?C3(.82,.76,.62):h<.8?C3(.28,.30,.24):C3(.62,.48,.22);a*=.9;}
   else if(m==24){a=C3(.93,.925,.91);rough=.35;f0=.04;}
   else if(m==25){a=C3(.12,.12,.125);rough=.4;f0=.12;refl=.25;}
-  else if(m==26){float f=.75+.25*sin(uCam.w*9.+vW.y*7.)*sin(uCam.w*5.3);a=C3(1.,.55,.2);em=2.6*f*smoothstep(-.3,.25,texture(uNoise,vec2(vL.z*1.2,vL.y*.7-uCam.w*.35)).r-.35-vL.y*.6);}
+  else if(m==26){ // вогонь: язики від низу, угорі темна топка
+    float v=vL.y/vS.y+.5,n=texture(uNoise,vec2(vL.z*1.5+r*3.,vL.y*.8-uCam.w*.34)).r*.6+texture(uNoise,vec2(vL.z*4.1,vL.y*1.9-uCam.w*.6)).g*.4,w=1.-pow(abs(vL.z/vS.z)*2.,3.);
+    float fl=smoothstep(.02,.34,n*w-v*.62);a=mix(C3(.10,.095,.09),mix(C3(.95,.30,.08),C3(1.,.72,.34),fl*fl),fl);em=2.4*fl*fl*(.8+.2*sin(uCam.w*9.+vL.z*5.));}
   else if(m==27){a=C3(.90,.885,.86)*(.95+.08*nC.r);rough=1.;}
   else if(m==28){a=mix(C3(.66,.66,.64),C3(.52,.52,.51),nA.r)*(.9+.2*nC.g)*mix(.75,1.,seam);}
   else if(m==30){float rb=abs(fract(vL.z*3.3+vL.x*3.3)-.5);a=C3(.62,.66,.68)*(.82+.3*smoothstep(.1,.3,rb));rough=.55;f0=.06;refl=.15;}
@@ -286,7 +287,7 @@ in vec3 vW; in vec3 vN; in float vK; out vec4 o;
 void main(){
   vec3 V=normalize(uCam.xyz-vW),N=normalize(vN);if(dot(N,V)<0.) N=-N;
   float nv=max(dot(N,V),0.),F=.06+.94*pow(1.-nv,5.);
-  vec4 h=inHouse(uCam.xyz);
+  vec4 h=inHouse(uCam.xyz);h.x*=uAnim.w;
   vec3 R=reflect(-V,N);R.y+=.012*(texture(uNoise,vW.xy*.35+vW.zy*.35).r-.5);R=normalize(R);
   vec3 c=skyCol(R);
   vec2 t=woods(atan(R.x,R.z)/6.2831853+.5,R.y-.01,26.,150.,.26,.3);
@@ -420,6 +421,14 @@ void main(){o=vec4(tone(applyFog(vC,vW)),1.);}`;
 
 // ------------------------------------------------------------------ сосни
 
+// дерево між камерою і домом: 0 лишається, 1 зникає (uMisc: y радіус дому або 0, zw його центр)
+const WAY = `float inWay(vec2 p){
+  if(uMisc.y<.5) return 0.;
+  vec2 d=uMisc.zw-uCam.xz,q=p-uCam.xz;float L=length(d);d/=L;
+  float z=dot(q,d),x=abs(q.x*d.y-q.y*d.x);
+  return (1.-smoothstep(0.,1.6,x-2.4-uMisc.y*max(z,0.)/L))*smoothstep(-5.,-3.,z)*(1.-smoothstep(L-6.,L-4.,z));
+}
+`;
 const TRUNK_VS = `
 layout(location=0) in vec3 aP; layout(location=1) in vec4 iA; layout(location=2) in vec4 iB; layout(location=3) in vec2 iC;
 #ifndef SHADOW
@@ -428,6 +437,9 @@ out vec3 vW; out vec3 vN; out vec3 vT;
 void main(){
   float hide=step(1.5,rectD(uPlot,iC));
   float br=step(1.,iA.w),y=aP.y,H=iB.x,R=iB.y*(1.-.72*y)+.05*exp(-y*22.)*(1.-br);
+#ifndef SHADOW
+  float k=1.-inWay(iC);R*=k;hide*=step(.01,k);
+#endif
   vec3 c=iA.xyz+mix(vec3(iB.z*y*y,H*y,iB.w*y*y),vec3(iB.z*y,H*y*y,iB.w*y),br)+vec3(sin(iA.w*40.+y*5.),0.,cos(iA.w*23.+y*4.))*.12*y;
   c.xz+=sin(uCam.w*.7+iA.w*9.)*.05*y*y;
   vec3 w=c+vec3(aP.x*R,0.,aP.z*R);
@@ -469,6 +481,7 @@ void main(){
   vec3 w=b+uRight.xyz*q.x*.9+uUp.xyz*q.y*.9;
   gl_Position=hide<.5?vec4(2.,2.,2.,1.):uSVP*vec4(w,1.);gl_Position.xyz=gl_Position.xyz*2.-1.;
 #else
+  if(b.y>3.){float k=1.-inWay(iC);q*=k;hide*=step(.01,k);} // підлісок низький, він не заважає
   vec3 w=b+uRight.xyz*q.x+uUp.xyz*q.y*.86;
   vW=w;vN=iB.xyz;vR=vec2(r,b.y);
   vec3 sp=(uSVP*vec4(b+iB.xyz*.5,1.)).xyz;
@@ -545,7 +558,7 @@ void main(){
 }`;
 
 export function sources(q) {
-  const H = HEAD(q), sh = '#define SHADOW\n', RD = 'float rectD(vec4 r,vec2 p){vec2 q=abs(p-r.xy)-r.zw;return length(max(q,0.))+min(max(q.x,q.y),0.);}\n';
+  const H = HEAD(q), sh = '#define SHADOW\n', RD = 'float rectD(vec4 r,vec2 p){vec2 q=abs(p-r.xy)-r.zw;return length(max(q,0.))+min(max(q.x,q.y),0.);}\n' + WAY;
   const EMPTY = 'void main(){}';
   return {
     box: [H + BOX_VS, H + LIGHT + BOX_FS],

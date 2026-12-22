@@ -17,6 +17,9 @@ const narrow = matchMedia('(max-width: 960px)');
 const NAMES = { site: 'Ділянка', slab: 'Плита', walls: 'Стіни', roof: 'Дах', warm: 'Тепло', inside: 'Усередині', keys: 'Ключі' };
 const PACK = { box: { name: 'коробка', T: ST.roof[1] }, warm: { name: 'тепла коробка', T: ST.warm[1] - .001 }, full: { name: 'під ключ', T: 1 } };
 const FAC = { larch: 'фасад із модрини', graphite: 'графітова дошка', white: 'біла штукатурка' };
+// у двоповерхового низ обшитий іншим матеріалом, ніж верх (BASE в upper.js)
+const FAC2 = { larch: 'модрина вгорі, графітова дошка внизу', graphite: 'графітова дошка вгорі, модрина внизу', white: 'біла штукатурка вгорі, графітова дошка внизу' };
+const facText = (h) => (h.floors > 1 ? FAC2 : FAC)[h.fac];
 const FLOORS = { 1: 'один поверх', 2: 'два поверхи' };
 
 // ---------------------------------------------------------------- стан і цифри
@@ -52,9 +55,10 @@ function fillNumbers() {
   const { q, est, S, L } = house, full = est.pack.full;
   const f = {
     size: `${num(S)} × ${num(L)}\u00a0м`, slab: `${num(q.slab)}\u00a0м²`, concrete: `${num(q.concrete)}\u00a0м³`, blocks: num(q.blocks), rafters: `${num(q.rafters)}\u00a0шт.`,
-    roof: `${num(q.roof)}\u00a0м²`, glass: `${num(q.glass)}\u00a0м²`, fac: `${num(q.fac)}\u00a0м²`, rooms: num(q.rooms), weeks: full.weeks, total: num(full.total),
+    roof: `${num(q.roof)}\u00a0м²`, glass: `${num(q.glass)}\u00a0м²`, fac: `${num(q.fac + q.fac2)}\u00a0м²`, rooms: num(q.rooms), weeks: full.weeks, total: num(full.total),
   };
   for (const e of $$('[data-f]')) e.textContent = f[e.dataset.f];
+  for (const e of $$('[data-two]')) e.hidden = house.floors < 2;
   for (const e of $$('[data-sum]')) e.textContent = uah(est.sum[e.dataset.sum]);
   for (const e of $$('[data-when]')) e.textContent = rangeText(e.dataset.when);
   for (const e of $$('[data-pack]')) e.textContent = `${num(est.pack[e.dataset.pack].m2)}\u00a0грн/м²`;
@@ -72,7 +76,7 @@ function fillCalc() {
   for (const i of $$('input[name=fac]')) i.disabled = cfg.pack === 'box';
   $('#sum').textContent = uah(p.total);
   $('#meta').textContent = `${weeksText(p.weeks)}, ${num(house.S)} × ${num(house.L)}\u00a0м${house.wing ? ' і крило' : ''}, ${num(house.q.blocks)}\u00a0${plural(house.q.blocks, 'блок', 'блоки', 'блоків')}`;
-  const what = `${cfg.area}\u00a0м², ${FLOORS[cfg.floors]}, ${PACK[cfg.pack].name}${cfg.pack === 'box' ? '' : `, ${FAC[cfg.fac]}`}`;
+  const what = `${cfg.area}\u00a0м², ${FLOORS[cfg.floors]}, ${PACK[cfg.pack].name}${cfg.pack === 'box' ? '' : `, ${facText(cfg)}`}`;
   $('#pick').textContent = `${what}. ${uah(p.total)}, ${weeksText(p.weeks)}.`;
 
   // графік оплати
@@ -180,14 +184,17 @@ function place(P, o, dir, asp, t, rect, far) {
 const deg = (t) => Math.atan(t) * 360 / Math.PI, tan = (f) => Math.tan(f * Math.PI / 360);
 
 const REF = house, REF_P = corners(REF);
+/** Звідси камера летить усередину. Ближче кадр під дім уже не підганяємо, лише тримаємо знайдений масштаб: інакше камера смикається. */
+const FLY = { at: seg('enter').from, D: Math.hypot(...[0, 1, 2].map((i) => { const { v } = KEYS.find((q) => q.at === seg('enter').from); return v[i] - v[i + 3]; })) };
 /** Кадри поставлені для дому 142 м². Інший дім стає на те саме місце екрана. */
-function frameCam(v) {
+function frameCam(v, near = 0) {
   const pos = v.slice(0, 3), tgt = v.slice(3, 6), inn = clamp(v[9]), dz = house.zg - REF.zg;
+  const k = Math.max(1, near / Math.hypot(...add(pos, tgt, -1))); // у скільки разів далі рахуємо кадр, ніж стоїть камера
   let a = { pos, tgt, fov: v[6], shift: [v[7], v[8]] };
   if (inn < 1 && (house.S !== REF.S || house.L !== REF.L || house.wing || house.floors > 1)) {
-    const d = add(pos, tgt, -1), D0 = Math.hypot(...d), dir = d.map((q) => q / D0), asp = 16 / 9, r = shape(REF_P, tgt, dir, asp)(D0, tan(v[6]));
+    const d = add(pos, tgt, -1), D0 = Math.hypot(...d), dir = d.map((q) => q / D0), asp = 16 / 9, r = shape(REF_P, tgt, dir, asp)(D0 * k, tan(v[6]));
     const o = [house.center[0] + tgt[0], tgt[1] * house.height / REF.height, tgt[2] + (house.L - REF.L) * .3], p = place(corners(house), o, dir, asp, tan(v[6]), r, 45);
-    a = { pos: add(o, dir, p.D), tgt: o, fov: deg(p.t), shift: [v[7] + (r[0] + r[1] - p.b[0] - p.b[1]) / 2, v[8] + mix(r[2] - p.b[2], (r[2] + r[3] - p.b[2] - p.b[3]) / 2, .6)] };
+    a = { pos: add(o, dir, p.D / k), tgt: o, fov: deg(p.t), shift: [v[7] + (r[0] + r[1] - p.b[0] - p.b[1]) / 2, v[8] + mix(r[2] - p.b[2], (r[2] + r[3] - p.b[2] - p.b[3]) / 2, .6)] };
     a.pos[1] = Math.max(1.2, a.pos[1]);
   }
   // екран, ближчий до квадрата: ширшає кут, щоб дім не ховався за карткою
@@ -196,8 +203,8 @@ function frameCam(v) {
   // вузький екран: дім на всю ширину над карткою
   const up = clamp((1.25 - asp) / .7), lerp = (p, q, k) => p.map((x, i) => mix(x, q[i], k));
   if (up > 0 && inn < 1) {
-    const d = add(a.pos, a.tgt, -1), D0 = Math.hypot(...d), dir = d.map((q) => q / D0), p = place(corners(house), a.tgt, dir, asp, .5, [-1.03, 1.03, .04, .84], D0);
-    a = { pos: lerp(a.pos, add(a.tgt, dir, p.D), up), tgt: a.tgt, fov: mix(a.fov, deg(p.t), up), shift: lerp(a.shift, [-(p.b[0] + p.b[1]) / 2, .42 - (p.b[2] + p.b[3]) / 2], up) };
+    const d = add(a.pos, a.tgt, -1), D0 = Math.hypot(...d), dir = d.map((q) => q / D0), p = place(corners(house), a.tgt, dir, asp, .5, [-1.03, 1.03, .04, .84], D0 * k);
+    a = { pos: lerp(a.pos, add(a.tgt, dir, p.D / k), up), tgt: a.tgt, fov: mix(a.fov, deg(p.t), up), shift: lerp(a.shift, [-(p.b[0] + p.b[1]) / 2, .42 - (p.b[2] + p.b[3]) / 2], up) };
   }
   if (inn > 0) {
     const t = v[6] + (Math.min(68, deg(tan(v[6]) / Math.min(1, asp))) - v[6]) * up;
@@ -208,7 +215,7 @@ function frameCam(v) {
 }
 
 const view = { w: 1, h: 1, scale: 1 };
-const S = { T: 1, day: 3, night: 1, lift: 0, time: 0, cam: null };
+const S = { T: 1, day: 3, night: 1, lift: 0, time: 0, cam: null, clear: false }; // clear: сховати дерева між камерою і домом
 let sp = 0, shownPaid = -1, mode = '', last = 0, active = 0, on = 'hero';
 
 function segAt(p) { let s = SEG[0]; for (const x of SEG) if (p >= x.from) s = x; return [s, clamp((p - s.from) / s.len)]; }
@@ -222,7 +229,7 @@ function stepStory(dt) {
   const [s, f] = segAt(sp), isStage = !!ST[s.id];
   const g = isStage ? clamp(f / .8) : s.id === 'rewind' ? smooth(.04, .96, f) : f;
   S.T = mix(s.T[0], s.T[1], g); S.day = mix(s.day[0], s.day[1], s.id === 'keys' ? smooth(0, .8, f) : g); S.night = mix(s.night[0], s.night[1], s.id === 'keys' ? smooth(.1, .8, f) : g); S.lift = 0;
-  S.cam = frameCam(track(sp)); S.glow = s.id === 'enter' ? 1 - .72 * smooth(.5, .95, f) : 1;
+  S.clear = false; S.cam = frameCam(track(sp), sp > FLY.at ? FLY.D : 0); S.glow = s.id === 'enter' ? 1 - .72 * smooth(.5, .95, f) : 1;
   stage.style.setProperty('--veil', (s.id === 'hero' ? 1 : s.id === 'rewind' ? mix(1, narrow.matches ? .5 : .35, smooth(0, .4, f)) : s.id === 'enter' ? smooth(.55, .8, f) * .75 : narrow.matches ? .35 : 0).toFixed(3));
   // яка картка на екрані
   const show = s.id === 'hero' ? (f < .7 ? 'hero' : '') : s.id === 'rewind' ? (f > .1 && f < .84 ? 'rewind' : '') : s.id === 'enter' ? (f > .6 ? 'enter' : '') : f > .03 && f < .975 ? s.id : '';
@@ -271,11 +278,11 @@ function stepCalc(dt, fresh) {
   orb.az = near(orb.az, orb.taz, 9); orb.el = near(orb.el, orb.tel, 7);
   S.lift = near(S.lift, orb.lift, 3.2);
   if (Math.abs(goal - T2) + Math.abs(day2 - (orb.dusk ? 3 : 1.62)) + Math.abs(orb.az - orb.taz) + Math.abs(orb.el - orb.tel) + Math.abs(S.lift - orb.lift) > .004) active = performance.now();
-  S.T = T2; S.day = day2; S.night = night2 * smooth(.9, .98, T2);
+  S.T = T2; S.day = day2; S.night = night2 * smooth(.9, .98, T2); S.clear = true;
   const g = fitHouse(orb.az, orb.el, S.lift);
   orb.D = near(orb.D, g.D, 8); orb.sx = near(orb.sx, g.sx, 8); orb.sy = near(orb.sy, g.sy, 8); orb.fov = near(orb.fov, g.fov, 8);
   if (Math.abs(orb.D - g.D) > .02) active = performance.now();
-  S.cam = { pos: add(g.o, g.dir, orb.D), tgt: g.o, fov: orb.fov, shift: [orb.sx, orb.sy] }; S.glow = 1;
+  S.cam = { pos: add(g.o, g.dir, orb.D), tgt: g.o, fov: orb.fov, shift: [orb.sx, orb.sy] }; S.glow = 1 - .55 * S.lift;
   stage.style.setProperty('--veil', '0');
 }
 
@@ -290,7 +297,7 @@ function showStill(name) {
   stills.want = name; i.decode ? i.decode().then(go, go) : go();
 }
 function drawStill(s, f) {
-  if (mode === 'calc') return showStill({ box: 'roof', warm: 'warm', full: 'h-bir' }[cfg.pack]);
+  if (mode === 'calc') return showStill({ box: 'roof', warm: 'warm', full: cfg.floors > 1 ? 'h-tower' : 'h-bir' }[cfg.pack]);
   showStill(s.id === 'rewind' ? (f < .5 ? 'hero' : 'site') : s.id === 'enter' && f < .5 ? 'hero' : PICS[s.id]);
 }
 
@@ -422,7 +429,7 @@ const HOMES = {
 };
 $('#projects-list').innerHTML = Object.entries(HOMES).map(([id, h]) => {
   const e = makeHouse(h).est.pack.full;
-  return `<li><button class="home" type="button" data-home="${id}"><span class="home__pic"><img src="img/scene/h-${id}.jpg" alt="Дім «${h.name}», ${h.area} м², ${FAC[h.fac]}" width="1200" height="750" loading="lazy"></span><span class="home__row"><b>${h.name} ${h.area}</b><i>${uah(e.total)}</i></span><span class="home__meta">${h.area}\u00a0м², ${FLOORS[h.floors]}, ${FAC[h.fac]}. ${weeksText(e.weeks)} до ключів.</span><span class="home__go">Відкрити в калькуляторі</span></button></li>`;
+  return `<li><button class="home" type="button" data-home="${id}"><span class="home__pic"><img src="img/scene/h-${id}.jpg" alt="Дім «${h.name}», ${h.area} м², ${facText(h)}" width="1200" height="750" loading="lazy"></span><span class="home__row"><b>${h.name} ${h.area}</b><i>${uah(e.total)}</i></span><span class="home__meta">${h.area}\u00a0м², ${FLOORS[h.floors]}, ${facText(h)}. ${weeksText(e.weeks)} до ключів.</span><span class="home__go">Відкрити в калькуляторі</span></button></li>`;
 }).join('');
 
 // форма

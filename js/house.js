@@ -3,126 +3,24 @@
 // дошка, вікно, стілець) з місцем, розміром і моментом монтажу, а також відомість обсягів.
 // Одиниці: метри. Вісь Z уздовж гребеня, головний фронтон дивиться на +Z.
 
-export const M = {
-  SLAB: 1, BLOCK: 2, CONC: 3, PINE: 4, LARCH: 5, ROOF: 6, EPS: 7, WOOL: 8, MEMB: 9, REBAR: 10,
-  FRAME: 11, PLASTER: 12, OAK: 13, CEIL: 14, FABRIC: 15, DARK: 16, STONE: 17, LAMP: 18, CORD: 19,
-  OSB: 20, DECK: 21, GRAVEL: 22, BOOK: 23, WHITE: 24, STEEL: 25, FIRE: 26, LINEN: 27, PAVER: 28,
-  LEAF: 29, CABIN: 30, PEG: 31, CHAR: 32, RENDER: 33,
-};
+import { M, ST, STAGES, G, FLY, DROP, GROWX, GROWY, GROWZ, MOD, BH, Y0, TH, TP, WOOL_T, TAN, PALLET_T, snap, clamp, Kit, solids, rects, onWall, dimWall, splitRow } from './kit.js';
+import { UP, YS, BELT, TWO, SKIN, BASE, dimsTwo, planTwo, frameTwo, skinTwo, insideTwo } from './upper.js';
 
-// Етапи на шкалі будівництва T (0 = порожня ділянка, 1 = ключі)
-export const ST = {
-  site: [0, .06], slab: [.06, .24], walls: [.24, .5], roof: [.5, .7], warm: [.7, .86], inside: [.86, .97], keys: [.97, 1],
-};
-export const STAGES = ['site', 'slab', 'walls', 'roof', 'warm', 'inside', 'keys'];
-
-const POP = 0, FLY = 1, DROP = 2, GROWX = 3, GROWY = 4, GROWZ = 5;
-const G = { base: 0, wall: 1, roof: 2, fac: 3, room: 4 };
-const MOD = .6, BH = .25, Y0 = .36, TH = .3, TP = .12, WOOL_T = .15, TAN = .74;
-const PALLET_T = .238;
-
-// Детермінований випадок: однакові параметри завжди дають однаковий будинок
-function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
-const snap = (v) => Math.round(v / MOD) * MOD;
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-
-function qmul(a, b) {
-  return [
-    a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
-    a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
-    a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
-    a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
-  ];
-}
-
-class Kit {
-  constructor() { this.d = []; this.b = []; this.glass = []; this.lamps = []; this.panes = []; this.rects = []; this.rand = rng(7); this.at(0, 0, 0); }
-
-  at(x, z, yaw) {
-    this.fx = x; this.fz = z; this.fc = Math.cos(yaw); this.fs = Math.sin(yaw); this.yaw = yaw;
-    return this;
-  }
-  p(x, y, z) { return [this.fx + x * this.fc + z * this.fs, y, this.fz - x * this.fs + z * this.fc]; }
-  v(x, y, z) { return [x * this.fc + z * this.fs, y, -x * this.fs + z * this.fc]; }
-
-  /** Брус: центр, розмір, матеріал, час монтажу, спосіб появи. */
-  box(x, y, z, sx, sy, sz, mat, t0, t1, o = {}) {
-    if (sx < .004 || sy < .004 || sz < .004) return;
-    const w = this.p(x, y, z);
-    const ya = this.yaw + (o.yaw || 0);
-    let q = [0, Math.sin(ya / 2), 0, Math.cos(ya / 2)];
-    if (o.tilt) q = qmul(q, [0, 0, Math.sin(o.tilt / 2), Math.cos(o.tilt / 2)]);
-    if (o.pitch) q = qmul(q, [Math.sin(o.pitch / 2), 0, 0, Math.cos(o.pitch / 2)]);
-    const type = o.type ?? POP;
-    let from = [0, 0, 0];
-    if (type === FLY) from = o.from;
-    else if (type === DROP) from = this.v(...(o.from || [0, 2.5, 0]));
-    const bev = o.bev || 0; // 0 звичайна фаска, 1 м'яка, 2 подушка, 3 куля
-    // плафони й вази округлі: їх домальовує окремий шейдер
-    (bev > 1 && (mat === M.LAMP || mat === M.WHITE) ? this.b : this.d).push(
-      w[0], w[1], w[2], t0,
-      sx, sy, sz, t1,
-      q[0], q[1], q[2], q[3],
-      from[0], from[1], from[2], o.arc || 0,
-      mat, type + 8 * (o.g ?? G.base), this.rand() * .98 + 2 * bev, o.out ?? 0,
-    );
-  }
-
-  /** Скляна панель: опуклий многокутник у локальних координатах. */
-  pane(pts, n, t0, g = G.fac) {
-    const P = pts.map((q) => this.p(...q)), N = this.v(...n);
-    for (let i = 1; i < P.length - 1; i++) for (const q of [P[0], P[i], P[i + 1]]) this.glass.push(...q, ...N, t0, g);
-  }
-}
-
-/** Вільні проміжки на відрізку [a,b] без отворів. */
-function solids(a, b, holes) {
-  let out = [[a, b]];
-  for (const [h0, h1] of holes) {
-    const n = [];
-    for (const [s, e] of out) {
-      if (h1 <= s + 1e-4 || h0 >= e - 1e-4) { n.push([s, e]); continue; }
-      if (h0 > s + 1e-4) n.push([s, h0]);
-      if (h1 < e - 1e-4) n.push([h1, e]);
-    }
-    out = n;
-  }
-  return out;
-}
-
-/** Стіна з отворами як набір прямокутників (для штукатурки). */
-function rects(a, b, y0, y1, holes) {
-  const cuts = [...new Set([a, b, ...holes.flatMap((h) => [clamp(h.a, a, b), clamp(h.b, a, b)])])].sort((p, q) => p - q);
-  const out = [];
-  for (let i = 0; i < cuts.length - 1; i++) {
-    const s = cuts[i], e = cuts[i + 1], mid = (s + e) / 2;
-    const hs = holes.filter((h) => h.a < mid && h.b > mid).map((h) => [h.y0, h.y1]);
-    for (const [v0, v1] of solids(y0, y1, hs)) out.push([s, e, v0, v1]);
-  }
-  return out;
-}
-
-const onWall = (w, u, y, off) => (w.ax === 'z' ? [w.at + off, y, u] : [u, y, w.at + off]);
-const dimWall = (w, du, dy, dd) => (w.ax === 'z' ? [dd, dy, du] : [du, dy, dd]);
+export { M, ST, STAGES };
 
 // ---------------------------------------------------------------- розміри за площею
 
-function netArea(S, L, R, floors, Lz) {
-  const inner = S - 2 * TH;
-  const down = inner * (L - R - 2 * TH) * .93;
-  return floors === 1 ? down : down + inner * (L - R - 2 * TH - Lz) * .9;
-}
+const netArea = (S, L, R) => (S - 2 * TH) * (L - R - 2 * TH) * .93;
 
 export function dimsFor(area, floors) {
+  if (floors > 1) return dimsTwo(area);
   const R = 2.4;
-  const S = floors === 1
-    ? (area < 78 ? 7.2 : area < 104 ? 8.4 : 9.6)
-    : (area < 110 ? 7.2 : area < 170 ? 8.4 : 9.6);
-  const mainArea = floors === 1 && area > 172 ? Math.max(150, area * .64) : area;
+  const S = area < 78 ? 7.2 : area < 104 ? 8.4 : 9.6;
+  const mainArea = area > 172 ? Math.max(150, area * .64) : area;
   const living = (L) => snap(clamp((L - R) * .42, 4.2, 7.8));
   let best = 9, diff = 1e9;
   for (let L = 9; L <= 30; L += MOD) {
-    const d = Math.abs(netArea(S, L, R, floors, living(L)) - mainArea);
+    const d = Math.abs(netArea(S, L, R) - mainArea);
     if (d < diff) { diff = d; best = L; }
   }
   const L = +best.toFixed(2);
@@ -141,10 +39,10 @@ function wallBlocks(list, wall, k) {
   for (let c = 0; c < top; c++) {
     const y = wall.y + c * BH, row = Math.round((y - Y0) / BH);
     let a = wall.a, b = wall.b;
-    if (wall.ring && c === wall.n) continue;
+    if ((wall.ring && c === wall.n) || c === wall.belt) continue;
     if (c > wall.n || (!wall.ring && c >= wall.n)) {
       if (!wall.gable) continue;
-      const half = wall.gable.half - (y + BH * .55 - wall.gable.y) / TAN;
+      const half = wall.gable.half - (y + BH * .55 - wall.gable.y) / wall.gable.tan;
       if (half < .22) break;
       a = Math.max(a, -half); b = Math.min(b, half);
     }
@@ -173,84 +71,75 @@ function wallBlocks(list, wall, k) {
 
 // ---------------------------------------------------------------- один об'єм під двосхилим дахом
 
-function volume(k, v, ctx) {
-  const { S, L, R, Lz, floors } = v;
-  const Hw = floors === 1 ? 3 : 5.75;
-  const nC = Math.round((Hw - BH) / BH);
-  const Yt = Y0 + Hw, half = S / 2, zf = L / 2, zb = -L / 2, zg = zf - R;
-  const a = Math.atan(TAN), ca = Math.cos(a), sa = Math.sin(a);
-  const z1 = v.glazed ? zg - Lz : null;
-  const under = (x) => Yt + (half - Math.abs(x)) * TAN;
-  const T = (st, f) => ST[st][0] + (ST[st][1] - ST[st][0]) * f;
-  const UP = Y0 + 2.95; // підлога другого поверху
-
-  // ---- кімнати й перегородки
-  const inner = half - TH, cw = .66;
-  const walls = [], rooms = [];
-  const back = zb + TH;
-  const deepZ = v.glazed ? z1 : zf - TH;
-  const Lback = deepZ - back;
-  const nr = Math.max(1, Math.round(Lback / 3.7));
-  const rl = Lback / nr;
+/** Один поверх: вітальня за скляним фронтоном, далі коридор і кімнати обабіч. Крило: кімнати одна за одною. */
+function planOne(v, { inner, back, z1, zg, zf, under }, nC) {
+  const { Lz } = v, cw = .66, y = Y0, head = y + 2.5, deepZ = v.glazed ? z1 : zf - TH;
+  const Lback = deepZ - back, nr = Math.max(1, Math.round(Lback / 3.7)), rl = Lback / nr;
+  const walls = [], rooms = [], hR = [], hL = [], hB = [], hF = [];
   const win = (list, c, w, y0, y1, extra = {}) => list.push({ a: +(c - w / 2).toFixed(3), b: +(c + w / 2).toFixed(3), y0, y1, win: true, ...extra });
-  const hR = [], hL = [], hB = [], hF = [];
-
-  for (let f = 0; f < floors; f++) {
-    const y = f ? UP : Y0, head = y + 2.5;
-    if (v.glazed) {
-      if (!f) {
-        win(hR, snap((zg - Lz * .46) / 1) , 2.4, y, head, { slider: true });
-        win(hL, snap(zg - Lz * .3), 1.2, y, head);
-        win(hL, snap(zg - Lz * .3) - 1.8, 1.2, y, head);
-      } else if (floors > 1) {
-        win(hR, snap(zg - Lz * .46), 2.4, UP + .5, UP + 2.25);
+  if (v.glazed) {
+    win(hR, snap(zg - Lz * .46), 2.4, y, head, { slider: true });
+    win(hL, snap(zg - Lz * .3), 1.2, y, head);
+    win(hL, snap(zg - Lz * .3) - 1.8, 1.2, y, head);
+    walls.push({ ax: 'x', at: z1, a: -inner, b: inner, th: TP * 1.5, y, n: nC + 1, holes: [{ a: -cw, b: cw, y0: y, y1: head }], gable: { half: inner, y: under(inner) - .02, tan: TAN }, part: true, tall: true });
+    for (const s of [-1, 1]) {
+      const doors = [];
+      for (let i = 0; i < nr; i++) doors.push({ a: deepZ - rl * (i + .5) - .45, b: deepZ - rl * (i + .5) + .45, y0: y, y1: y + 2.25, door: true });
+      walls.push({ ax: 'z', at: s * (cw + TP / 2), a: back, b: z1 - TP * .75, th: TP, y, n: nC + 1, holes: doors, part: true });
+      for (let i = 1; i < nr; i++) {
+        const [q0, q1] = s > 0 ? [cw + TP, inner] : [-inner, -cw - TP];
+        walls.push({ ax: 'x', at: deepZ - rl * i, a: q0, b: q1, th: TP, y, n: nC + 1, holes: [], part: true });
       }
-      const corridor = { a: -cw, b: cw, y0: y, y1: head };
-      if (!f) walls.push({ ax: 'x', at: z1, a: -inner, b: inner, th: TP * 1.5, y: Y0, n: nC + 1, holes: [corridor], gable: { half: inner, y: under(inner) - .02 }, part: true, tall: true });
-      else walls[0].holes.push({ a: -cw, b: cw, y0: UP, y1: head, noLintel: true });
-      const cy = f ? UP : Y0;
-      const cn = f ? Math.round((Hw - 2.95) / BH) : (floors > 1 ? 11 : nC + 1);
-      for (const s of [-1, 1]) {
-        const doors = [];
-        for (let i = 0; i < nr; i++) doors.push({ a: deepZ - rl * (i + .5) - .45, b: deepZ - rl * (i + .5) + .45, y0: cy, y1: cy + 2.25, door: true });
-        walls.push({ ax: 'z', at: s * (cw + TP / 2), a: back, b: z1 - TP * .75, th: TP, y: cy, n: cn, holes: doors, part: true, f });
-        for (let i = 1; i < nr; i++) {
-          const [q0, q1] = s > 0 ? [cw + TP, inner] : [-inner, -cw - TP];
-          walls.push({ ax: 'x', at: deepZ - rl * i, a: q0, b: q1, th: TP, y: cy, n: cn, holes: [], part: true, f });
-        }
-        for (let i = 0; i < nr; i++) {
-          const zc = deepZ - rl * (i + .5);
-          const kind = !f && i === 0 ? (s > 0 ? 'hall' : 'bath') : (i === nr - 1 ? 'bed' : (s > 0 ? 'kid' : 'work'));
-          rooms.push({ s, f, kind, x0: s > 0 ? cw + TP : -inner, x1: s > 0 ? inner : -cw - TP, z0: zc - rl / 2 + TP / 2, z1: zc + rl / 2 - TP / 2, y: cy });
-          const H = s > 0 ? hR : hL;
-          if (v.skipR && s > 0 && zc < v.skipR) continue;
-          if (kind === 'hall') win(H, snap(zc), 1.2, y, head, { entry: true });
-          else if (kind === 'bath') win(H, snap(zc), .6, y + 1.25, head);
-          else win(H, snap(zc), s > 0 || f ? 1.2 : 1.8, s > 0 ? y : y + .75, head);
-        }
-      }
-      if (nr) win(hB, 0, 1.2, y, head);
-    } else {
-      // крило: кімнати одна за одною, вікна у двір
       for (let i = 0; i < nr; i++) {
         const zc = deepZ - rl * (i + .5);
-        rooms.push({ s: 1, f, kind: i === 0 ? 'bed' : i % 2 ? 'work' : 'bed', x0: -inner, x1: inner, z0: zc - rl / 2 + TP / 2, z1: zc + rl / 2 - TP / 2, y: Y0, wide: true });
-        win(hL, snap(zc), 1.8, Y0, head);
-        win(hR, snap(zc), 1.2, Y0 + .75, head);
-        if (i) walls.push({ ax: 'x', at: deepZ - rl * i, a: -inner, b: inner, th: TP, y: Y0, n: nC + 1, holes: [{ a: -inner + .4, b: -inner + 1.3, y0: Y0, y1: Y0 + 2.25, door: true }], part: true });
+        const kind = i === 0 ? (s > 0 ? 'hall' : 'bath') : (i === nr - 1 ? 'bed' : (s > 0 ? 'kid' : 'work'));
+        rooms.push({ s, kind, x0: s > 0 ? cw + TP : -inner, x1: s > 0 ? inner : -cw - TP, z0: zc - rl / 2 + TP / 2, z1: zc + rl / 2 - TP / 2, y });
+        const H = s > 0 ? hR : hL;
+        if (v.skipR && s > 0 && zc < v.skipR) continue;
+        if (kind === 'hall') win(H, snap(zc), 1.2, y, head, { entry: true });
+        else if (kind === 'bath') win(H, snap(zc), .6, y + 1.25, head);
+        else win(H, snap(zc), s > 0 ? 1.2 : 1.8, s > 0 ? y : y + .75, head);
       }
-      win(hF, 0, 2.4, Y0, head);
     }
+    win(hB, 0, 1.2, y, head);
+  } else {
+    for (let i = 0; i < nr; i++) {
+      const zc = deepZ - rl * (i + .5);
+      rooms.push({ s: 1, kind: i === 0 ? 'bed' : i % 2 ? 'work' : 'bed', x0: -inner, x1: inner, z0: zc - rl / 2 + TP / 2, z1: zc + rl / 2 - TP / 2, y, wide: true });
+      win(hL, snap(zc), 1.8, y, head);
+      win(hR, snap(zc), 1.2, y + .75, head);
+      if (i) walls.push({ ax: 'x', at: deepZ - rl * i, a: -inner, b: inner, th: TP, y, n: nC + 1, holes: [{ a: -inner + .4, b: -inner + 1.3, y0: y, y1: y + 2.25, door: true }], part: true });
+    }
+    win(hF, 0, 2.4, y, head);
   }
+  return { walls, rooms, hR, hL, hB, hF };
+}
+
+function volume(k, v, ctx) {
+  const { S, L, R, Lz } = v, two = v.floors > 1, tn = two ? TWO.tan : TAN;
+  const Hw = two ? TWO.Hw : 3;
+  const nC = Math.round((Hw - BH) / BH);
+  const Yt = Y0 + Hw, half = S / 2, zf = L / 2, zb = -L / 2, zg = zf - R;
+  const a = Math.atan(tn), ca = Math.cos(a), sa = Math.sin(a);
+  const z1 = v.glazed ? zg - Lz : null;
+  const under = (x) => Yt + (half - Math.abs(x)) * tn;
+  const T = (st, f) => ST[st][0] + (ST[st][1] - ST[st][0]) * f;
+
+  // ---- кімнати, перегородки, вікна
+  const inner = half - TH, back = zb + TH;
+  const plan = { half, inner, back, z1, zg, zf, zb, under, tn };
+  const { walls, rooms, hR, hL, hB, hF, stair } = two ? planTwo(plan) : planOne(v, plan, nC);
 
   if (v.skipR) hR.push({ a: v.passZ - .6, b: v.passZ + .6, y0: Y0, y1: Y0 + 2.25, pass: true });
-  const sideTop = nC;
-  const wR = { ax: 'z', at: half - TH / 2, a: zb, b: zf, th: TH, y: Y0, n: sideTop, ring: true, holes: hR, out: 1, side: 'R' };
-  const wL = { ax: 'z', at: -half + TH / 2, a: zb, b: zf, th: TH, y: Y0, n: sideTop, ring: true, holes: hL, out: -1, side: 'L' };
+  const wall = { th: TH, y: Y0, n: nC, ring: true, belt: two ? BELT : -1 }, gable = { half, y: Yt, tan: tn };
+  const wR = { ...wall, ax: 'z', at: half - TH / 2, a: zb, b: zf, holes: hR, out: 1, side: 'R' };
+  const wL = { ...wall, ax: 'z', at: -half + TH / 2, a: zb, b: zf, holes: hL, out: -1, side: 'L' };
   const outer = [wR, wL];
-  if (!v.noBack) outer.push({ ax: 'x', at: zb + TH / 2, a: -inner, b: inner, th: TH, y: Y0, n: sideTop, ring: true, holes: hB, out: -1, gable: { half, y: Yt }, side: 'B' });
-  if (!v.glazed) outer.push({ ax: 'x', at: zf - TH / 2, a: -inner, b: inner, th: TH, y: Y0, n: sideTop, ring: true, holes: hF, out: 1, gable: { half, y: Yt }, side: 'F' });
+  if (!v.noBack) outer.push({ ...wall, ax: 'x', at: zb + TH / 2, a: -inner, b: inner, holes: hB, out: -1, gable, side: 'B' });
+  if (!v.glazed) outer.push({ ...wall, ax: 'x', at: zf - TH / 2, a: -inner, b: inner, holes: hF, out: 1, gable, side: 'F' });
   for (const w of [...outer, ...walls]) wallBlocks(ctx.blocks, w, k);
+  const e = { ...plan, S, L, R, Lz, Yt, stair, rooms, walls, outer, wR, wL };
+  if (two) frameTwo(k, e, ctx);
 
   // ---- армопояс
   const rt = .478, rt1 = .5;
@@ -261,25 +150,15 @@ function volume(k, v, ctx) {
   for (const w of outer) if (w.ax === 'x') k.box(0, Yt - BH / 2, w.at, S - 2 * TH, BH, TH, M.CONC, rt + .004, rt1, { type: GROWY, g: G.wall });
   if (v.glazed) k.box(0, Yt - BH / 2, zg - .02, S - 2 * TH, BH * .8, .16, M.CONC, rt + .006, rt1, { type: GROWY, g: G.wall });
 
-  // ---- перекриття другого поверху
-  if (floors > 1) {
-    const zc = (back + z1) / 2, len = z1 - back, n = Math.ceil(len / 2.4);
-    for (let i = 0; i < n; i++) k.box(0, UP - .1, back + (i + .5) * len / n, S - 2 * TH, .2, len / n, M.CONC, .37 + i / n * .012, .385 + i / n * .012, { type: DROP, from: [0, 3, 0], g: G.wall });
-    // сходи у вітальні
-    const steps = 16;
-    for (let i = 0; i < steps; i++) k.box(-inner + .62, Y0 + .1 + i * 2.85 / steps, z1 + .4 + (steps - i) * .27, 1.05, .07, .3, M.OAK, .9 + i * .0012, .925 + i * .0012, { type: DROP, from: [0, .6, 0], g: G.room });
-    void zc;
-  }
-
   // ---- дах: крокви, OSB, мембрана, фальц
   const ov = .3, Ls = (half + ov) / ca, xc = (half + ov) / 2, zr0 = zb - (v.noBack ? v.dive : .22), zr1 = zf + (v.glazed ? .06 : .22);
   const Lr = zr1 - zr0, zrc = (zr0 + zr1) / 2;
   const onRoof = (s, along, off) => { // along: від гребеня вниз по схилу, off: від низу крокви назовні
-    const x = along * ca, y = Yt + half * TAN - along * sa;
+    const x = along * ca, y = Yt + half * tn - along * sa;
     return [s * (x + off * sa), y + off * ca];
   };
   const rA = T('roof', 0), rB = T('roof', 1);
-  k.box(0, Yt + half * TAN - .06, zrc, .14, .3, Lr - .3, M.PINE, rA + .002, rA + .018, { type: GROWZ, g: G.roof });
+  k.box(0, Yt + half * tn - .06, zrc, .14, .3, Lr - .3, M.PINE, rA + .002, rA + .018, { type: GROWZ, g: G.roof });
   const nR = Math.round(Lr / MOD);
   ctx.q.rafters += 2 * (nR + 1);
   for (let i = 0; i <= nR; i++) {
@@ -289,7 +168,7 @@ function volume(k, v, ctx) {
       k.box(x, y, z, Ls, .2, .055, M.PINE, t0, t0 + .02, { type: FLY, from: ctx.timber(i * 2 + (s > 0 ? 1 : 0)), arc: 2.6, tilt: -s * a, g: G.roof, out: -(rA - .03) });
     }
   }
-  if (v.glazed) for (let i = 0; i < Math.floor(Lz / 2.1); i++) k.box(0, Yt + .12, zg - 1.1 - i * 2.1, S - 2 * TH, .22, .1, M.PINE, rA + .055 + i * .003, rA + .075 + i * .003, { type: DROP, from: [0, 2, 0], g: G.roof });
+  if (v.glazed && !two) for (let i = 0; i < Math.floor(Lz / 2.1); i++) k.box(0, Yt + .12, zg - 1.1 - i * 2.1, S - 2 * TH, .22, .1, M.PINE, rA + .055 + i * .003, rA + .075 + i * .003, { type: DROP, from: [0, 2, 0], g: G.roof });
 
   const rows = Math.ceil(Ls / 1.25), rw = Ls / rows, cols = Math.ceil(Lr / 2.5);
   for (const s of [-1, 1]) for (let r = 0; r < rows; r++) {
@@ -310,7 +189,7 @@ function volume(k, v, ctx) {
     k.box(rx, ry, z - pw / 2 + .012, Ls + .1, .034, .022, M.ROOF, t0, t0 + .02, o);
   }
   const eT = rB - .02;
-  k.box(0, Yt + half * TAN + .34, zrc, .34, .035, Lr + .02, M.ROOF, eT, eT + .012, { type: GROWZ, g: G.roof });
+  k.box(0, Yt + half * tn + .34, zrc, .34, .035, Lr + .02, M.ROOF, eT, eT + .012, { type: GROWZ, g: G.roof });
   for (const s of [-1, 1]) {
     const [gx, gy] = onRoof(s, Ls + .05, .12);
     k.box(gx + s * .03, gy - .02, zrc, .12, .11, Lr, M.ROOF, eT + .003, eT + .015, { type: GROWZ, g: G.roof });
@@ -333,7 +212,7 @@ function volume(k, v, ctx) {
     windowUnit(k, w, h, t0, ctx, v);
   }
   if (v.glazed) k.box(0, Yt - BH / 2, zg - .02, S - 2 * TH, BH * .8 + .03, .2, M.FRAME, wA + .03, wA + .044, { type: GROWX, g: G.fac });
-  if (v.glazed) glazedGable(k, { zg, inner, under, floors, UP }, wA + .012, ctx);
+  if (v.glazed) glazedGable(k, { zg, inner, under, tn, y0: two ? UP : Y0, head: two ? 2 : 2.5 }, wA + .012, ctx);
 
   const skins = [];
   for (const w of outer) {
@@ -341,20 +220,21 @@ function volume(k, v, ctx) {
     if (v.skipR && w.side === 'R') holes.push({ a: zb - 1, b: v.skipR, y0: 0, y1: 99 });
     skins.push({ ...w, holes });
   }
-  const facMat = { larch: M.LARCH, graphite: M.CHAR, white: M.RENDER }[ctx.fac];
+  // двоповерховий має дві обшивки: низ одна, верхній об'єм інша
+  const zones = two ? [[.1, YS - .02, BASE[ctx.fac], 'fac2'], [YS + .02, 99, ctx.fac, 'fac']] : [[.1, 99, ctx.fac, 'fac']];
   for (const w of skins) {
     const off = w.out * (TH / 2 + WOOL_T / 2);
     const cor = WOOL_T + .037; // обшивка заходить за ріг і закриває торець утеплювача
     const u0 = w.ax === 'x' ? -half - WOOL_T : w.a - (v.noBack ? 0 : cor), u1 = w.ax === 'x' ? half + WOOL_T : w.b + (v.glazed ? 0 : cor);
-    const topAt = (u) => (w.gable ? Yt + (half - Math.abs(u)) * TAN + .02 : Yt + .02);
-    const yMax = w.gable ? Yt + half * TAN : Yt;
+    const topAt = (u) => (w.gable ? Yt + (half - Math.abs(u)) * tn + .02 : Yt + .02);
+    const yMax = w.gable ? Yt + half * tn : Yt;
     const yb = .1;
     // мінвата, плитами в перев'язку
     let r = 0;
     for (let y = yb; y < yMax - .05; y += .6, r++) {
       const h = Math.min(.6, yMax - y);
       let q0 = u0, q1 = u1;
-      if (w.gable && y + h * .5 > Yt) { const hw = half - (y + h * .5 - Yt) / TAN; if (hw < .15) break; q0 = -hw; q1 = hw; }
+      if (w.gable && y + h * .5 > Yt) { const hw = half - (y + h * .5 - Yt) / tn; if (hw < .15) break; q0 = -hw; q1 = hw; }
       const hs = w.holes.filter((o) => o.y0 < y + h - .02 && o.y1 > y + .02).map((o) => [o.a, o.b]);
       for (const [s0, s1] of solids(q0, q1, hs)) for (const [p0, p1] of splitRow(s0, s1, 1.2, r % 2 ? .6 : 0)) {
         const t0 = wA + .042 + (y / yMax * .5 + (p0 - u0) / (u1 - u0) * .5) * .034;
@@ -362,27 +242,31 @@ function volume(k, v, ctx) {
       }
     }
     const off2 = w.out * (TH / 2 + WOOL_T + .022), top0 = Math.min(Yt + .02, yMax), fly = w.ax === 'z' ? [w.out * 1.3, -.6, 0] : [0, -.6, w.out * 1.3];
-    const skin = (a, b, y0, y1, gap, g) => {
-      if (y1 - y0 < .04) return;
-      const f = clamp((( a + b) / 2 - u0) / (u1 - u0), 0, 1), t0 = wA + .084 + f * .05;
-      k.box(...onWall(w, (a + b) / 2, (y0 + y1) / 2, off2), ...dimWall(w, b - a - gap, y1 - y0, .03), facMat, t0, t0 + .014, { type: DROP, from: fly, g });
-      ctx.q.fac += (b - a) * (y1 - y0);
-    };
-    if (ctx.fac === 'white') {
-      const hs = w.holes.map((o) => ({ ...o, y0: o.y0 - .02, y1: o.y1 + .02 }));
-      for (const [a, b, y0, y1] of rects(u0, u1, yb, top0, hs)) skin(a, b, y0, y1, 0, G.fac);
-      if (w.gable) { const n = Math.round(S / .3), bw = S / n; for (let i = 0; i < n; i++) { const a = -half + i * bw; skin(a, a + bw, top0, topAt(Math.max(Math.abs(a), Math.abs(a + bw))), 0, G.roof); } }
-    } else {
-      const bw = .15, n = Math.round((u1 - u0) / bw);
-      for (let i = 0; i < n; i++) {
-        const u = u0 + (i + .5) * bw, top = topAt(Math.abs(u) + (w.gable ? bw / 2 : 0));
-        const hs = w.holes.filter((o) => o.a < u && o.b > u).map((o) => [o.y0 - .02, o.y1 + .02]);
-        for (const [y0, y1] of solids(yb, Math.min(top, top0), hs)) skin(u - bw / 2, u + bw / 2, y0, y1, .012, G.fac);
-        if (w.gable && top > top0) skin(u - bw / 2, u + bw / 2, top0, top, .012, G.roof);
+    for (const [lo, hi, kind, sum] of zones) {
+      const skin = (a, b, y0, y1, gap, g, up = 0) => { // up: скільки ховається під дах, у площу не входить
+        y0 = Math.max(y0, lo); y1 = Math.min(y1, hi);
+        if (y1 + up - y0 < .04) return;
+        const f = clamp((( a + b) / 2 - u0) / (u1 - u0), 0, 1), t0 = wA + .084 + f * .05;
+        k.box(...onWall(w, (a + b) / 2, (y0 + y1 + up) / 2, off2), ...dimWall(w, b - a - gap, y1 + up - y0, .03), SKIN[kind], t0, t0 + .014, { type: DROP, from: fly, g, rnd: y1 - y0 < .04 ? .5 : undefined });
+        ctx.q[sum] += (b - a) * (y1 - y0);
+      };
+      if (kind === 'white') {
+        const hs = w.holes.map((o) => ({ ...o, y0: o.y0 - .02, y1: o.y1 + .02 }));
+        for (const [a, b, y0, y1] of rects(u0, u1, yb, top0, hs)) skin(a, b, y0, y1, 0, G.fac);
+        if (w.gable) { const n = Math.round(S / .3), bw = S / n; for (let i = 0; i < n; i++) { const a = -half + i * bw; skin(a, a + bw, top0, topAt(Math.max(Math.abs(a), Math.abs(a + bw))), 0, G.roof, bw * tn); } }
+      } else {
+        const bw = .15, n = Math.round((u1 - u0) / bw), gap = kind === 'graphite' ? 0 : .012;
+        for (let i = 0; i < n; i++) {
+          const u = u0 + (i + .5) * bw, top = topAt(Math.abs(u) + (w.gable ? bw / 2 : 0));
+          const hs = w.holes.filter((o) => o.a < u && o.b > u).map((o) => [o.y0 - .02, o.y1 + .02]);
+          for (const [y0, y1] of solids(yb, Math.min(top, top0), hs)) skin(u - bw / 2, u + bw / 2, y0, y1, gap, G.fac);
+          if (w.gable && Math.abs(u) < half) skin(u - bw / 2, u + bw / 2, top0, Math.max(top, top0), gap, G.roof, bw * tn);
+        }
       }
     }
   }
-  if (v.glazed) {
+  if (two) skinTwo(k, e, ctx);
+  else if (v.glazed) {
     // ґанок під дахом: обшивка бічних стін і рамка
     for (const s of [-1, 1]) {
       const n = Math.round(R / .15);
@@ -425,29 +309,15 @@ function volume(k, v, ctx) {
     } else k.box(x, y, (cz0 + zf - TH) / 2, cwid + .004, .024, zf - TH - cz0, M.PLASTER, iA + .004 + i * .002, iA + .03 + i * .002, o);
   }
   // підлога
-  const fz1 = v.glazed ? zg - .04 : zf - TH, fr = Math.round(2 * inner / .6), fw = 2 * inner / fr;
-  for (let f = 0; f < floors; f++) {
-    const z0 = cz0, z2 = f ? z1 - .1 : fz1, y = f ? UP : Y0;
-    for (let i = 0; i < fr; i++) k.box(-inner + (i + .5) * fw, y + .028, (z0 + z2) / 2, fw, .05, z2 - z0, M.OAK, iA + .024 + i / fr * .016, iA + .044 + i / fr * .016, { type: GROWZ, g: G.room });
-  }
+  const z2 = v.glazed ? zg - .04 : zf - TH, fr = Math.round(2 * inner / .6), fw = 2 * inner / fr;
+  for (let i = 0; i < fr; i++) k.box(-inner + (i + .5) * fw, Y0 + .028, (cz0 + z2) / 2, fw, .05, z2 - cz0, M.OAK, iA + .024 + i / fr * .016, iA + .044 + i / fr * .016, { type: GROWZ, g: G.room });
   for (const r of rooms) furnish(k, r, ctx);
-  ctx.q.rooms += rooms.length + (v.glazed ? 1 : 0);
-  if (v.glazed) livingRoom(k, { S, inner, z1, zg, Lz, Yt, under, floors, UP }, ctx);
+  ctx.q.rooms += rooms.length + (two ? 2 : v.glazed ? 1 : 0);
+  if (two) insideTwo(k, e, ctx);
+  else if (v.glazed) livingRoom(k, e);
 
   ctx.q.roof += 2 * (Ls + .1) * Lr;
-  return { S, L, zg, z1, Hw, Yt, half, zf, zb, inner, under, ridge: Yt + half * TAN + .36, rooms, wR, wL, nr, rl };
-}
-
-/** Ряд плит довжиною m зі зсувом. */
-function splitRow(a, b, m, shift) {
-  const out = [];
-  let u = a, j = a + (shift || m);
-  while (u < b - .02) {
-    let v = Math.min(j, b);
-    if (b - v < .14) v = b;
-    out.push([u, v]); u = v; j = v + m;
-  }
-  return out;
+  return { zg, z1, Yt, half, zf, inner, two, tan: tn, ridge: Yt + half * tn + .36 };
 }
 
 // ---------------------------------------------------------------- вікна
@@ -461,8 +331,8 @@ function windowUnit(k, w, h, t0, ctx, vol) {
   bar(h.a + fr / 2, yc, fr, H); bar(h.b - fr / 2, yc, fr, H);
   bar(uc, h.y1 - fr / 2, W - 2 * fr, fr); bar(uc, h.y0 + fr / 2, W - 2 * fr, fr);
   // відкоси: темна рамка навколо отвору в товщі утеплювача
-  const rv = w.out * (TH / 2 + WOOL_T / 2 + .012), rd = WOOL_T + .06;
-  bar(h.a - .012, yc, .024, H + .05, M.ROOF, rd, rv); bar(h.b + .012, yc, .024, H + .05, M.ROOF, rd, rv);
+  const rv = w.out * (TH / 2 + WOOL_T / 2 + .012), rd = WOOL_T + .06, tw = h.trim || .024;
+  bar(h.a - tw / 2, yc, tw, H + .05, M.ROOF, rd, rv); bar(h.b + tw / 2, yc, tw, H + .05, M.ROOF, rd, rv);
   bar(uc, h.y1 + .012, W, .024, M.ROOF, rd, rv); bar(uc, h.y0 - .012, W + .04, .024, M.ROOF, rd + .04, rv);
   // внутрішні укоси й підвіконня
   const iw = -w.out * .01, it = .872, io = { type: GROWY, g: G.fac }, lin = (u, y, du, dy, m) => k.box(...onWall(w, u, y, iw), ...dimWall(w, du, dy, TH + .03), m, it, it + .02, io);
@@ -470,6 +340,12 @@ function windowUnit(k, w, h, t0, ctx, vol) {
   const cuts = [h.a + fr];
   if (h.slider) { bar(uc, yc, .08, H - 2 * fr); cuts.push(uc); }
   else if (W > 1.5) { bar(uc, yc, fr, H - 2 * fr); cuts.push(uc); }
+  for (const y of h.bars || []) bar(uc, y, W - 2 * fr, fr);
+  if (h.rail) {
+    const rf = w.out * (TH / 2 + WOOL_T + .07), a = h.a - .05, b = h.b + .05, y0 = h.y0 + .1, y1 = h.y0 + .92, nr = w.ax === 'z' ? [w.out, 0, 0] : [0, 0, w.out];
+    bar(uc, y1 + .015, b - a, .03, M.FRAME, .04, rf); bar(uc, y0 - .015, b - a, .03, M.FRAME, .04, rf);
+    k.pane([onWall(w, a, y0, rf), onWall(w, b, y0, rf), onWall(w, b, y1, rf), onWall(w, a, y1, rf)], nr, t0 + .016);
+  }
   if (h.entry) {
     const d0 = h.a + fr + .82;
     bar(d0, yc, fr, H - 2 * fr);
@@ -492,42 +368,40 @@ function windowUnit(k, w, h, t0, ctx, vol) {
 }
 
 /** Скляний фронтон від підлоги до гребеня. */
-function glazedGable(k, { zg, inner, under, floors, UP }, t0, ctx) {
+function glazedGable(k, { zg, inner, under, tn, y0, head }, t0, ctx) {
   const n = Math.max(3, Math.round(2 * inner / 1.7) | 1), w = 2 * inner / n, o = { type: DROP, from: [0, 1.2, 3], g: G.fac };
   const top = (x) => under(x) - .1;
-  const tr = [Y0 + 2.5]; if (floors > 1) tr.push(UP + 2.3);
-  const a = Math.atan(TAN), Lsl = inner / Math.cos(a);
+  const tr = y0 + head, a = Math.atan(tn), Lsl = inner / Math.cos(a);
   for (let i = 0; i <= n; i++) {
-    const x = -inner + i * w, xx = clamp(x, -inner + .04, inner - .04), h = top(Math.abs(xx)) - Y0;
-    k.box(xx, Y0 + h / 2, zg, .075, h, .12, M.FRAME, t0 + i * .0015, t0 + .022 + i * .0015, o);
+    const x = -inner + i * w, xx = clamp(x, -inner + .04, inner - .04), h = top(Math.abs(xx)) - y0;
+    k.box(xx, y0 + h / 2, zg, .075, h, .12, M.FRAME, t0 + i * .0015, t0 + .022 + i * .0015, o);
   }
   for (const s of [-1, 1]) {
     k.box(s * inner / 2, under(inner / 2) - .1, zg, Lsl, .1, .12, M.FRAME, t0 + .008, t0 + .03, { ...o, tilt: -s * a });
   }
-  for (const y of tr) k.box(0, y + .05, zg, 2 * inner, .1, .12, M.FRAME, t0 + .006, t0 + .028, o);
-  k.box(0, Y0 + .03, zg, 2 * inner, .06, .12, M.FRAME, t0, t0 + .02, o);
+  k.box(0, tr + .05, zg, 2 * inner, .1, .12, M.FRAME, t0 + .006, t0 + .028, o);
+  k.box(0, y0 + .03, zg, 2 * inner, .06, .12, M.FRAME, t0, t0 + .02, o);
   const door = (n - 1) / 2;
   for (let i = 0; i < n; i++) {
     const x0 = -inner + i * w + .03, x1 = x0 + w - .06;
-    if (i !== door) k.pane([[x0, Y0 + .06, zg], [x1, Y0 + .06, zg], [x1, tr[0], zg], [x0, tr[0], zg]], [0, 0, 1], t0 + .016 + i * .001);
-    else k.pane([[x0 + w * .96, Y0 + .06, zg - .09], [x1 + w * .96, Y0 + .06, zg - .09], [x1 + w * .96, tr[0], zg - .09], [x0 + w * .96, tr[0], zg - .09]], [0, 0, 1], t0 + .02);
-    if (tr[1]) k.pane([[x0, tr[0] + .1, zg], [x1, tr[0] + .1, zg], [x1, tr[1], zg], [x0, tr[1], zg]], [0, 0, 1], t0 + .018);
-    const yb = tr[tr.length - 1] + .1, pts = [[x0, yb, zg], [x1, yb, zg]];
+    if (i !== door) k.pane([[x0, y0 + .06, zg], [x1, y0 + .06, zg], [x1, tr, zg], [x0, tr, zg]], [0, 0, 1], t0 + .016 + i * .001);
+    else k.pane([[x0 + w * .96, y0 + .06, zg - .09], [x1 + w * .96, y0 + .06, zg - .09], [x1 + w * .96, tr, zg - .09], [x0 + w * .96, tr, zg - .09]], [0, 0, 1], t0 + .02);
+    const yb = tr + .1, pts = [[x0, yb, zg], [x1, yb, zg]];
     const yR = top(Math.abs(x1)), yL = top(Math.abs(x0));
     if (yR > yb) pts.push([x1, yR, zg]);
     if (x0 < 0 && x1 > 0) pts.push([0, top(0), zg]);
     if (yL > yb) pts.push([x0, yL, zg]);
     if (pts.length > 2) k.pane(pts, [0, 0, 1], t0 + .02);
   }
-  const area = 2 * inner * (under(inner) - Y0) + inner * inner * TAN;
+  const area = 2 * inner * (under(inner) - y0) + inner * inner * tn, upper = y0 > Y0;
   ctx.q.glass += area;
-  k.panes.unshift({ p: k.p(0, Y0 + 1.9, zg + .3), n: k.v(0, 0, 1), a: area * 1.1, big: true });
+  k.panes.unshift({ p: k.p(0, y0 + 1.9, zg + .3), n: k.v(0, 0, 1), a: upper ? 7 : area * 1.1, big: !upper });
 }
 
 // ---------------------------------------------------------------- меблі
 
-function livingRoom(k, r, ctx) {
-  const { inner, z1, zg, Lz, under } = r, g = G.room, y = Y0 + .055;
+function livingRoom(k, r) {
+  const { inner, z1, zg, under } = r, g = G.room, y = Y0 + .055;
   const t = (f) => .9 + f * .05;
   const o = { type: DROP, from: [0, .7, 0], g };
   const B = (x, yy, z, sx, sy, sz, m, f, e = {}) => k.box(x, y + yy + sy / 2, z, sx, sy, sz, m, t(f), t(f) + .014, { ...o, ...e });
@@ -537,7 +411,6 @@ function livingRoom(k, r, ctx) {
   const kz = z1 + .42, kw = inner - .82;
   for (const s of [-1, 1]) {
     const x0 = s * (.78 + kw / 2);
-    if (r.floors > 1 && s < 0) continue;
     B(x0, 0, kz, kw, .86, .62, M.DARK, .05); B(x0, .86, kz, kw + .02, .04, .65, M.STONE, .08);
     B(x0, 1.45, kz - .13, kw, .75, .36, M.OAK, .1); B(x0, 1.43, kz - .05, kw - .1, .012, .05, M.LAMP, .4);
     if (s > 0) B(s * (inner - .32), 0, kz, .62, 2.35, .64, M.DARK, .12);
@@ -581,7 +454,7 @@ function livingRoom(k, r, ctx) {
   k.lamps.push({ p: k.p(tx, y + 1.5, tz), c: 1.05 });
 
   // піч і димар
-  const fx = -inner + .55, fz = z1 + (r.floors > 1 ? 5.1 : 2.4);
+  const fx = -inner + .55, fz = z1 + 2.4;
   if (fz < zg - 1) {
     B(fx, 0, fz, .62, .1, .62, M.STEEL, .3); B(fx, .1, fz, .56, 1.15, .56, M.STEEL, .32, { bev: 1 });
     B(fx + .285, .45, fz, .012, .5, .36, M.FIRE, .5);
@@ -591,7 +464,7 @@ function livingRoom(k, r, ctx) {
   }
   // полиця з книжками
   const bz = z1 + 1.1;
-  if (r.floors === 1) for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 4; i++) {
     B(-inner + .18, 1.0 + i * .36, bz + .45, .28, .03, 1.1, M.OAK, .3 + i * .01);
     for (let j = 0; j < 9; j++) if (k.rand() > .22) B(-inner + .17, 1.03 + i * .36, bz + j * .105, .2, .2 + k.rand() * .09, .03 + k.rand() * .035, M.BOOK, .5 + j * .004);
   }
@@ -602,7 +475,6 @@ function livingRoom(k, r, ctx) {
     for (const dx of [-.36, .36]) B(cx + dx, 0, cz, .05, .46, .66, M.OAK, .71, { yaw: -s * .22 });
   }
   B(inner * .58, 0, zg + 1.35, .42, .36, .42, M.OAK, .74);
-  void ctx; void Lz;
 }
 
 function furnish(k, r, ctx) {
@@ -649,24 +521,24 @@ export function makeHouse(opts = {}) {
   const d = dimsFor(area, floors);
   const { S, L, R } = d;
   const k = new Kit();
-  const q = { slab: 0, blocks: 0, roof: 0, glass: 0, fac: 0, rafters: 0, rooms: 0, floor: area };
+  const q = { slab: 0, blocks: 0, deck: 0, roof: 0, glass: 0, fac: 0, fac2: 0, rafters: 0, rooms: 0, floor: area };
 
   // штабель крокв поряд із будинком
   const timber = (i) => { const p = k.p(-S / 2 - 4.1 + (i % 6) * .07, .3 + Math.floor((i % 60) / 6) * .21, L * .18); return p; };
-  const ctx = { blocks: [], q, fac, timber, entry: null };
+  const ctx = { blocks: [], late: [], q, fac, timber, entry: null };
 
   const main = { S, L, R, Lz: d.Lz, floors, glazed: true };
   const vols = [];
   if (d.wing) { main.skipR = -L / 2 + d.wing.S + .15; main.passZ = -L / 2 + d.wing.S / 2; }
   k.at(0, 0, 0);
   const mv = volume(k, main, ctx);
-  vols.push({ x: 0, z: 0, yaw: 0, S, L, zg: mv.zg, Yt: mv.Yt, ridge: mv.ridge });
+  vols.push({ x: 0, z: 0, yaw: 0, S, L, zg: mv.zg, Yt: mv.Yt, tan: mv.tan, ridge: mv.ridge });
   k.rects.push([0, 0, S / 2, L / 2]);
   if (d.wing) {
     const w = d.wing, x = S / 2 + w.L / 2, z = -L / 2 + w.S / 2;
     k.at(x, z, Math.PI / 2);
     const wv = volume(k, { S: w.S, L: w.L, R: 0, Lz: 0, floors: 1, glazed: false, noBack: true, dive: w.S / 2 - .3 }, ctx);
-    vols.push({ x, z, yaw: Math.PI / 2, S: w.S, L: w.L, zg: w.L / 2, Yt: wv.Yt, ridge: wv.ridge });
+    vols.push({ x, z, yaw: Math.PI / 2, S: w.S, L: w.L, zg: w.L / 2, Yt: wv.Yt, tan: wv.tan, ridge: wv.ridge });
     k.rects.push([x, z, w.L / 2, w.S / 2]);
     k.at(0, 0, 0);
   }
@@ -680,9 +552,10 @@ export function makeHouse(opts = {}) {
   if (d.wing) for (const p of pals) p[1] += L / 2 - 6.2;
   const per = 30, slots = pals.length * per, n = only.length;
   let i = 0;
-  const w0 = ST.walls[0] + .014, w1 = .474;
+  const w0 = ST.walls[0] + .014, w1 = .474, pause = floors > 1 ? .026 : 0, span = w1 - w0 - .02 - pause; // пауза: лягає плита другого поверху
+  for (const fn of ctx.late) fn(w0 + only.findIndex((b) => b.c > BELT) / n * span);
   for (const b of list) {
-    const f = i / n, t0 = w0 + f * (w1 - w0 - .02);
+    const f = i / n, t0 = w0 + f * span + (b.c > BELT ? pause : 0);
     k.at(...b.k);
     if (b.lintel) { k.box(...b.pos, ...b.dim, M.CONC, t0, t0 + .018, { type: DROP, from: [0, 3, 0], g: G.wall }); continue; }
     const s = i % slots, pl = pals[Math.floor(s / per)], c = s % per;
@@ -704,7 +577,7 @@ export function makeHouse(opts = {}) {
 
   // ---- відомість і гроші
   q.concrete = Math.round(q.slab * .3);
-  const est = estimate({ area, floors, fac, q, S, L, wing: d.wing });
+  const est = estimate({ area, fac, q });
 
   const lamps = [...k.lamps.filter((l) => !l.room), ...k.lamps.filter((l) => l.room)].slice(0, 8);
   const panes = k.panes.sort((p, r) => (r.big ? 1 : 0) - (p.big ? 1 : 0) || (r.n[0] > .5 || r.n[2] > .5 ? 1 : 0) - (p.n[0] > .5 || p.n[2] > .5 ? 1 : 0) || r.a - p.a).slice(0, 8);
@@ -785,14 +658,14 @@ function outside(k, { S, L, R, d, mv, ctx }) {
   const zg = mv.zg, z2 = L / 2 + 2.7, w = S - .02;
   // тераса
   const len = z2 - zg, nb = Math.round(len / .15);
-  for (let i = 0; i < nb; i++) k.box(0, Y0 + .012, zg + .06 + (i + .5) * (len - .06) / nb, i * .15 < R ? w - .64 : w, .035, (len - .06) / nb + .0004, M.DECK, .832 + i / nb * .02, .842 + i / nb * .02, { type: DROP, from: [0, .8, .6], g: G.fac });
+  for (let i = 0; i < nb; i++) k.box(0, Y0 + .012, zg + .06 + (i + .5) * (len - .06) / nb, i * .15 < R && !mv.two ? w - .64 : w, .035, (len - .06) / nb + .0004, M.DECK, .832 + i / nb * .02, .842 + i / nb * .02, { type: DROP, from: [0, .8, .6], g: G.fac });
   for (const x of [-w / 2 + .1, 0, w / 2 - .1]) k.box(x, .18, (L / 2 + z2) / 2, .12, .3, 2.6, M.PINE, .824, .834, { type: GROWY });
   k.box(0, .204, z2 - .02, w, .312, .04, M.DECK, .845, .852, { type: GROWX });
   k.box(-w / 2 + .02, .204, (L / 2 + z2) / 2, .04, .312, 2.7, M.DECK, .845, .852, { type: GROWZ }); k.box(w / 2 - .02, .204, (L / 2 + z2) / 2, .04, .312, 2.7, M.DECK, .845, .852, { type: GROWZ });
   k.box(0, .1, z2 + .22, 3, .18, .42, M.DECK, .848, .856);
   k.rects.push([0, (L / 2 + z2) / 2 + .2, w / 2, (z2 - L / 2) / 2 + .3]);
   // світильники на обшивці ґанку
-  for (const s of [-1, 1]) { k.box(s * (S / 2 - TH - .08), Y0 + 2, zg + 1.2, .09, .24, .1, M.STEEL, .955, .965, { g: G.fac }); k.box(s * (S / 2 - TH - .08), Y0 + 1.87, zg + 1.2, .06, .02, .07, M.LAMP, .955, .965, { g: G.fac }); }
+  if (!mv.two) for (const s of [-1, 1]) { k.box(s * (S / 2 - TH - .08), Y0 + 2, zg + 1.2, .09, .24, .1, M.STEEL, .955, .965, { g: G.fac }); k.box(s * (S / 2 - TH - .08), Y0 + 1.87, zg + 1.2, .06, .02, .07, M.LAMP, .955, .965, { g: G.fac }); }
   // доріжка до дверей
   if (ctx.entry) {
     const ez = ctx.entry.p[2], ex = S / 2 + 1.5;
@@ -802,7 +675,7 @@ function outside(k, { S, L, R, d, mv, ctx }) {
     k.rects.push([ex + .1, (ez + z2) / 2 - .3, .95, (z2 - ez) / 2 + .1]);
   }
   // риштування вздовж фасаду
-  const z0 = d.wing ? -L / 2 + d.wing.S + .6 : -L / 2 + .3, z1 = L / 2 - .3, x0 = S / 2 + .55, x1 = S / 2 + 1.5, H = mv.Yt, out = .846, nz = Math.max(2, Math.round((z1 - z0) / 2.4));
+  const z0 = d.wing ? -L / 2 + d.wing.S + .6 : -L / 2 + .3, z1 = L / 2 - .3, x0 = S / 2 + .55, x1 = S / 2 + 1.5, H = mv.Yt, out = .836, nz = Math.max(2, Math.round((z1 - z0) / 2.4));
   for (let i = 0; i <= nz; i++) {
     const z = z0 + i * (z1 - z0) / nz, t = .704 + i / nz * .008;
     for (const x of [x0, x1]) k.box(x, H / 2 + .1, z, .045, H + .2, .045, M.STEEL, t, t + .01, { type: GROWY, out: out + i / nz * .006 });
@@ -814,10 +687,10 @@ function outside(k, { S, L, R, d, mv, ctx }) {
     k.box(x1, y + 1, z, .035, .035, l, M.STEEL, .716, .724, { out }); k.box(x1, y + .5, z, .035, .035, l, M.STEEL, .716, .724, { out });
   }
   // тимчасові підпірки під гребеневий брус: стоять, доки крокви не зв'язано затяжками
-  const rA = ST.roof[0], h = mv.Yt + mv.half * TAN - .21 - Y0, off = { out: rA + .098 };
+  const rA = ST.roof[0], y0 = mv.two ? UP : Y0, h = mv.Yt + mv.half * mv.tan - .21 - y0, off = { out: rA + .098 };
   for (const z of [mv.zf - .45, zg - 2.15]) {
-    k.box(0, Y0 + h / 2, z, .12, h, .12, M.PINE, rA + .001, rA + .011, { ...off, type: GROWY });
-    for (const s of [-1, 1]) k.box(s * .45, Y0 + .76, z, 1.72, .1, .045, M.PINE, rA + .006, rA + .014, { ...off, type: DROP, from: [0, .8, 0], tilt: -s * 1.03 });
+    k.box(0, y0 + h / 2, z, .12, h, .12, M.PINE, rA + .001, rA + .011, { ...off, type: GROWY });
+    for (const s of [-1, 1]) k.box(s * .45, y0 + .76, z, 1.72, .1, .045, M.PINE, rA + .006, rA + .014, { ...off, type: DROP, from: [0, .8, 0], tilt: -s * 1.03 });
   }
 }
 
@@ -826,17 +699,17 @@ function outside(k, { S, L, R, d, mv, ctx }) {
 export const laidAt = (T, n) => Math.round(n * clamp((T - ST.walls[0] - .034) / (.474 - ST.walls[0] - .034), 0, 1));
 
 export const RATE = {
-  site: 62000, siteM2: 260, slab: 3250, block: 430, roof: 2950, glass: 8200, fac: { larch: 3180, graphite: 2950, white: 2100 }, inside: 11300, keys: 1000,
+  site: 62000, siteM2: 260, slab: 3250, block: 430, deck: 2400, roof: 2950, glass: 8200, fac: { larch: 3180, graphite: 2950, white: 2100 }, inside: 11300, keys: 1000,
 };
 
-export function estimate({ area, floors, fac, q }) {
+export function estimate({ area, fac, q }) {
   const r = (v) => Math.round(v / 100) * 100;
   const sum = {
     site: r(RATE.site + RATE.siteM2 * area),
     slab: r(RATE.slab * q.slab),
-    walls: r(RATE.block * q.blocks * (floors > 1 ? 1.08 : 1)),
+    walls: r(RATE.block * q.blocks + RATE.deck * q.deck),
     roof: r(RATE.roof * q.roof),
-    warm: r(RATE.glass * q.glass + RATE.fac[fac] * q.fac),
+    warm: r(RATE.glass * q.glass + RATE.fac[fac] * q.fac + RATE.fac[BASE[fac]] * q.fac2),
     inside: r(RATE.inside * area),
     keys: r(RATE.keys * area),
   };
@@ -847,7 +720,7 @@ export function estimate({ area, floors, fac, q }) {
     slab: wk(3, q.slab / 190, 2),
     walls: wk(6, q.blocks / 1797, 3),
     roof: wk(3, q.roof / 259, 2),
-    warm: wk(4, (q.fac + q.glass) / 221, 3),
+    warm: wk(4, (q.fac + q.fac2 + q.glass) / 221, 3),
     inside: wk(10, area / 142, 6),
     keys: 1,
   };

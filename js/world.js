@@ -305,7 +305,7 @@ export class World {
     const u = this.ub, O = this.off;
     u.fill(0, O.uV0, O.uRect + 24);
     h.vols.forEach((v, i) => {
-      u.set([v.x, v.z, Math.cos(v.yaw), Math.sin(v.yaw)], O.uV0 + i * 4); u.set([v.S / 2, v.L / 2, v.Yt, .74], O.uV1 + i * 4); u.set([v.zg, 0, 0, 1], O.uV2 + i * 4);
+      u.set([v.x, v.z, Math.cos(v.yaw), Math.sin(v.yaw)], O.uV0 + i * 4); u.set([v.S / 2, v.L / 2, v.Yt, v.tan], O.uV1 + i * 4); u.set([v.zg, 0, 0, 1], O.uV2 + i * 4);
     });
     h.lamps.forEach((l, i) => { u.set([...l.p, l.c], O.uLp + i * 4); u.set(l.fire ? [1, .34, .1, 0] : [1, .55, .23, 0], O.uLc + i * 4); });
     h.panes.forEach((p, i) => { u.set([...p.p, p.big ? 30 : 2.2 * p.a], O.uWp + i * 4); u.set([...p.n, p.big ? 11 : 1.8], O.uWn + i * 4); });
@@ -357,8 +357,9 @@ export class World {
     u.set(vp, O.uVP); u.set(svp, O.uSVP); u.set(invert(vp), O.uIVP);
     u.set([...cam.pos, s.time], O.uCam); u.set([...sun, 2.1 / q.shadow], O.uSun); u.set([...d.sun, d.exp], O.uSunC);
     u.set([...d.zen, s.night], O.uZen); u.set([...d.hor, d.fog], O.uHor); u.set([...d.glow, d.cloud], O.uGlow); u.set([...d.amb, d.tight], O.uAmb); u.set([...d.gnd, 0], O.uGnd);
+    H.lamps.forEach((l, i) => { if (l.up) u[O.uLp + i * 4 + 1] = l.p[1] + l.up * (s.lift || 0); });
     u.set([s.T, s.lift || 0, s.grow ?? smooth(.905, .985, s.T), smooth(.6, .68, s.T) * (1 - smooth(0, .5, s.lift || 0))], O.uAnim);
-    u.set([this.w, this.h, 1 / this.w, 1 / this.h], O.uScr); u.set([s.calm ? 1 : 0, 0, 0, 0], O.uMisc);
+    u.set([this.w, this.h, 1 / this.w, 1 / this.h], O.uScr); u.set([s.calm ? 1 : 0, s.clear ? H.radius : 0, H.center[0], H.center[2]], O.uMisc);
 
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.CULL_FACE);
     // --- прохід тіней. Коли дім і сонце на місці, у карті рухається лише листя, тож щокадру її не перемальовуємо
