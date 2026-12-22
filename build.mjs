@@ -1,0 +1,14 @@
+// Вшиває стилі й скрипти в index.html, щоб сторінка працювала навіть на поганому зв'язку:
+// або вона доїхала вся, або не доїхала зовсім. Сирці лежать у css/ і js/.
+// Запуск після кожної зміни в них:  node build.mjs
+import { execSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+const es = (a, input) => execSync(`npx --yes esbuild@0.28.2 ${a}`, { input, encoding: 'utf8', maxBuffer: 1e8 }).trim();
+const css = es('--loader=css --minify', readFileSync('css/seven.css', 'utf8') + '\n' + readFileSync('css/main.css', 'utf8'));
+const js = es('js/app.js --bundle --minify --format=esm --charset=utf8 --target=es2020').replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
+const put = (h, re, s) => { if (!re.test(h)) throw new Error('Немає мітки ' + re); return h.replace(re, () => s); };
+let h = readFileSync('index.html', 'utf8');
+h = put(h, /<style id="css">[\s\S]*?<\/style>/, `<style id="css">${css}</style>`);
+h = put(h, /<script type="module" id="js">[\s\S]*?<\/script>/, `<script type="module" id="js">${js}</script>`);
+writeFileSync('index.html', h);
+console.log(`index.html ${(h.length / 1024).toFixed(0)} КБ`);
