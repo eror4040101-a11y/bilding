@@ -215,7 +215,7 @@ function frameCam(v, near = 0) {
   return a;
 }
 
-const view = { w: 1, h: 1, scale: 1 };
+const view = { w: 1, h: 1, scale: 1, sharp: false };
 const S = { T: 1, day: 3, night: 1, lift: 0, time: 0, cam: null, clear: false }; // clear: сховати дерева між камерою і домом
 let sp = 0, shownPaid = -1, mode = '', last = 0, active = 0, on = 'hero';
 
@@ -230,7 +230,7 @@ function stepStory(dt) {
   const [s, f] = segAt(sp), isStage = !!ST[s.id];
   const g = isStage ? clamp(f / .8) : s.id === 'rewind' ? smooth(.04, .96, f) : f;
   S.T = mix(s.T[0], s.T[1], g); S.day = mix(s.day[0], s.day[1], s.id === 'keys' ? smooth(0, .8, f) : g); S.night = mix(s.night[0], s.night[1], s.id === 'keys' ? smooth(.1, .8, f) : g); S.lift = 0;
-  S.clear = false; S.cam = frameCam(track(sp), sp > FLY.at ? FLY.D : 0); S.glow = s.id === 'enter' ? 1 - .72 * smooth(.5, .95, f) : 1;
+  S.clear = false; S.cam = frameCam(track(sp), sp > FLY.at ? FLY.D : 0); S.glow = s.id === 'enter' ? 1 - .72 * smooth(.5, .95, f) : 1; S.eye = s.id === 'enter' ? smooth(.5, .88, f) : 0; // заходимо: око звикає до кімнати
   stage.style.setProperty('--veil', (s.id === 'hero' ? 1 : s.id === 'rewind' ? mix(1, narrow.matches ? .5 : .35, smooth(0, .4, f)) : s.id === 'enter' ? smooth(.55, .8, f) * .75 : narrow.matches ? .35 : 0).toFixed(3));
   // яка картка на екрані
   const show = s.id === 'hero' ? (f < .7 ? 'hero' : '') : s.id === 'rewind' ? (f > .1 && f < .84 ? 'rewind' : '') : s.id === 'enter' ? (f > .6 ? 'enter' : '') : f > .03 && f < .975 ? s.id : '';
@@ -310,7 +310,7 @@ function openTour(from, by) {
   tourEl.hidden = false; root.classList.add('is-tour'); for (const e of [$('main'), $('footer'), $('#top'), plan]) e.inert = true;
   hintEl.textContent = coarse ? 'Ведіть пальцем, щоб роздивитись. Двома пальцями наближайте. Торкніться двічі там, куди хочете перейти.' : 'Тягніть мишкою, щоб роздивитись. Коліщатко наближає. Двічі клікніть там, куди хочете перейти.';
   hintEl.classList.remove('is-off');
-  if (from === 'story') tour.open({ cam: S.cam, inside: true, day: S.day, night: S.night });
+  if (from === 'story') tour.open({ cam: S.cam, inside: true, day: S.day, night: S.night, eye: S.eye });
   else if (from === 'calc') tour.open({ cam: S.cam, az: orb.az, el: orb.el, day: day2, night: night2 });
   else tour.open({ az: .6, el: .2, day: 1.62, night: 0 });
   if (from === 'calc') tour.place(0);
@@ -355,17 +355,29 @@ const pace = { gaps: [], rest: [], skip: 30, vs: 16.7, swap: false };
 const FLOOR = { high: .85, mid: .7, low: .55 };
 const pick = (a, k) => a.sort((x, y) => x - y)[Math.floor(a.length * k)];
 function keepPace(gap) {
+  if (!S.live || world.busy()) { pace.skip = 12; pace.gaps = []; return; } // поки готуються моделі, темп не міряємо
   if (pace.skip > 0) { pace.skip--; return; }
   const g = pace.gaps; g.push(gap);
   if (g.length < 40 && !(g.length >= 10 && g.reduce((a, b) => a + b, 0) > 900)) return;
   const ms = pick(g, .5); pace.gaps = [];
   if (pace.swap || ms < Math.max(22, pace.vs * 1.35)) return;
   const q = world.q, least = Math.min(devicePixelRatio || 1, q.dpr) * FLOOR[q.tier], next = TIERS[TIERS.indexOf(q.tier) + 1], tight = view.scale <= least + .01;
-  if (next && (tight || ms > 45)) boot(next);
+  if (next && ((tight && ms > (q.tier === 'mid' ? 31 : 22)) || ms > 48)) boot(next);
   else if (!tight) { view.scale = Math.max(least, view.scale * (ms > 28 ? .76 : .87)); size(); }
   pace.skip = 14;
 }
 function wake() { active = performance.now(); }
+
+// різкість: поки камера рухається, малюємо легше; зупинилась, домальовуємо в повній роздільності екрана
+const SHARP = { high: 2, mid: 2.75, low: 2.25 }, still = { key: '', at: 0 };
+const fine = () => Math.min(devicePixelRatio || 1, SHARP[world.q.tier]);
+function rest(now) {
+  const c = S.cam, key = [...c.pos, ...c.tgt, c.fov, ...c.shift, S.T, S.lift, S.day, S.night, S.eye].map((v) => v.toFixed(3)).join();
+  if (key !== still.key) { still.key = key; still.at = now; }
+  const on = S.live && !world.busy() && now - still.at > 300 && fine() > view.scale * 1.06;
+  if (on !== view.sharp) { view.sharp = on; pace.skip = Math.max(pace.skip, 4); world.resize(view.w * (on ? fine() : view.scale), view.h * (on ? fine() : view.scale)); return true; }
+  return false;
+}
 
 function frame(now) {
   requestAnimationFrame(frame);
@@ -377,19 +389,22 @@ function frame(now) {
   const fresh = m !== mode;
   let cur = null;
   if (m === 'story') { if (fresh) { mode = 'x'; } cur = stepStory(dt); } else if (m === 'tour') { S.cam = tour.step(dt, now); S.T = tour.full ? 1 : PACK[cfg.pack].T; S.day = tour.day; S.night = tour.night * smooth(.9, .98, S.T); S.lift = tour.lift; S.clear = true; S.eye = tour.eye; S.glow = tour.mode === 'walk' ? .4 : 1 - .55 * tour.lift; } else stepCalc(dt, fresh);
-  if (m !== 'tour') S.eye = 0;
+  if (m === 'calc') S.eye = 0;
   mode = m;
   if (!live) { if (dt < .1 && pace.rest.length < 120) pace.rest.push(dt * 1000); drawStill(...(cur || [{ id: 'calc' }, 0])); return; }
+  S.near = tour.on; if (world.busy()) active = now;
   // коли нічого не рухається, вистачає тридцяти кадрів: лише вітер у кронах
-  const idle = now - active > 1800;
-  if (idle && now - lastDraw < 32 && !fresh) return;
-  if (reduced && idle && !dirty && !fresh) return;
+  const idle = now - active > 1800, swap = rest(now);
+  if (idle && now - lastDraw < 32 && !fresh && !swap) return;
+  if (reduced && idle && !dirty && !fresh && !swap) return;
+  // повний кадр дорогий: наступний починаємо, коли відеокарта впоралась із попереднім і трохи відпочила
+  if (view.sharp && !swap) { const ms = world.cost(); if (ms === null || now - lastDraw < Math.max(idle ? 56 : 28, ms * (idle ? 2.4 : 1.7))) { if (m === 'tour') tour.after(now); return; } }
   const gap = now - lastDraw; lastDraw = now; dirty = false;
-  if (idle || fresh || gap > 900) pace.skip = Math.max(pace.skip, 2); else keepPace(gap);
+  if (idle || fresh || view.sharp || gap > 900) pace.skip = Math.max(pace.skip, 2); else keepPace(gap);
   S.time = reduced ? 2 : (S.time + dt) % 3600;
   const e = 1 - Math.exp(-dt * 3); parallax.x += (parallax.tx - parallax.x) * e; parallax.y += (parallax.ty - parallax.y) * e;
   const c = S.cam; if (m !== 'tour') c.pos = [c.pos[0] + parallax.x * .5, Math.max(.7, c.pos[1] - parallax.y * .22), c.pos[2] - parallax.x * .3];
-  world.render(S);
+  world.render(S); if (view.sharp) world.mark();
   if (m === 'tour') tour.after(now);
 }
 
@@ -397,7 +412,7 @@ const togglePlan = (bottom, h) => plan.classList.toggle('is-off', bottom < h * .
 function size() {
   view.w = stage.clientWidth; view.h = stage.clientHeight;
   measure();
-  if (live) { world.resize(view.w * view.scale, view.h * view.scale); dirty = true; }
+  if (live) { view.sharp = false; still.at = performance.now(); world.resize(view.w * view.scale, view.h * view.scale); dirty = true; }
 }
 
 function fail() {
@@ -417,7 +432,9 @@ function boot(tier) {
     if (pace.rest.length > 12) pace.vs = clamp(pick(pace.rest, .3), 6, 34);
     world = w; canvas = cv; view.scale = Math.min(devicePixelRatio || 1, w.q.dpr); pace.gaps = []; pace.skip = 30; pace.swap = false;
     w.setHouse(house); live = true; root.classList.add('has-3d'); size(); wake(); pillShow();
-    requestAnimationFrame(() => requestAnimationFrame(() => cv.classList.add('is-live')));
+    // показуємо сцену, коли меблі й світло вже на місці, але не довше шести секунд
+    S.live = false; const t0 = performance.now(), show = () => { if (!w.shown && performance.now() - t0 < 6000) return requestAnimationFrame(show); S.live = true; pace.skip = 30; cv.classList.add('is-live'); };
+    requestAnimationFrame(() => requestAnimationFrame(show));
     if (old) { setTimeout(() => { was.remove(); old.dispose(); }, 1200); return; }
     mode = ''; pad.tabIndex = 0; pad.setAttribute('role', 'application'); pad.setAttribute('aria-label', 'Модель дому. Стрілки обертають її.');
   };

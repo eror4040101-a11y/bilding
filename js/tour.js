@@ -188,13 +188,13 @@ export function makeTour(env) {
 
   return Object.assign(t, {
     /** start: з якої камери починаємо. inside: одразу очима людини. */
-    open({ cam, inside, az, el: up, day, night }) {
+    open({ cam, inside, az, el: up, day, night, eye = 0 }) {
       const n = map(); keys.clear(); pts.clear(); el.classList.remove('is-drag');
       Object.assign(t, { on: true, cam: cam && { pos: [...cam.pos], tgt: [...cam.tgt], fov: cam.fov, shift: [...cam.shift] }, day, night, dusk: night > .5 ? 1 : 0, lift: 0, tlift: 0, path: null, push: 0, piv: null, tpiv: null, zoom: 1, tzoom: 1, hold: 0 });
       t.az = t.taz = az ?? .6; t.el = t.tel = Math.max(.12, up ?? .2);
       const s = inside && n.free(0, cam.pos[0], cam.pos[2], 4);
       if (s) { const d = cam.tgt.map((v, i) => v - cam.pos[i]); t.mode = 'walk'; t.f = 0; t.pos = [s.x, s.y + EYE, s.z]; t.yaw = t.tyaw = Math.atan2(d[0], d[2]); t.pitch = t.tpitch = -.06; } else t.mode = 'orbit';
-      t.eye = 0; blend(); if (!t.from) t.cam = t.mode === 'walk' ? walkCam() : orbitCam();
+      t.eye = eye; blend(); if (!t.from) t.cam = t.mode === 'walk' ? walkCam() : orbitCam();
       env.say();
     },
     close() { t.on = false; t.path = null; keys.clear(); env.ring.setAttribute('d', ''); },

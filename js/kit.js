@@ -1,3 +1,5 @@
+import { SURF } from './surfaces.js';
+
 // Інструменти моделі: матеріали, етапи, набір деталей і дрібна геометрія стін.
 // На них стоять house.js (будинок і кошторис) та upper.js (другий поверх).
 
@@ -34,7 +36,7 @@ function qmul(a, b) {
 }
 
 export class Kit {
-  constructor() { this.d = []; this.b = []; this.glass = []; this.lamps = []; this.panes = []; this.rects = []; this.rand = rng(7); this.at(0, 0, 0); }
+  constructor() { this.d = []; this.b = []; this.glass = []; this.lamps = []; this.panes = []; this.rects = []; this.props = []; this.h = []; this.wins = []; this.lights = []; this.spaces = []; this.rand = rng(7); this.at(0, 0, 0); }
 
   at(x, z, yaw) {
     this.fx = x; this.fz = z; this.fc = Math.cos(yaw); this.fs = Math.sin(yaw); this.yaw = yaw;
@@ -65,6 +67,23 @@ export class Kit {
       mat, type + 8 * (o.g ?? G.base), (o.rnd ?? this.rand()) * .98 + 2 * bev, o.out ?? 0,
     );
   }
+
+  /** Модель меблів. o: a параметри, yaw/pitch/tilt поворот, s масштаб, f черга появи 0…1, g група, art номер картинки, tint відтінок,
+   *  hull [[x, y, z, розміри x, y, z, матеріал], …] межі для ходьби й світла в координатах моделі. */
+  prop(m, x, y, z, o = {}) {
+    const ya = this.yaw + (o.yaw || 0), t0 = o.t0 ?? .9 + (o.f ?? .3) * .05, t1 = t0 + .014, g = o.g ?? G.room; let q = [0, Math.sin(ya / 2), 0, Math.cos(ya / 2)];
+    if (o.pitch) q = qmul(q, [Math.sin(o.pitch / 2), 0, 0, Math.cos(o.pitch / 2)]); if (o.tilt) q = qmul(q, [0, 0, Math.sin(o.tilt / 2), Math.cos(o.tilt / 2)]);
+    const p = this.p(x, y, z), s = Array.isArray(o.s) ? o.s : [o.s ?? 1, o.s ?? 1, o.s ?? 1]; this.props.push({ m, a: o.a, p, s, q, t0, t1, drop: o.drop ?? .7, g: g + (o.on ? 8 : 0), art: o.art || 0, tint: o.tint, wall: o.wall, pad: o.pad, seed: o.seed, dec: o.dec });
+    const c = Math.cos(ya), n = Math.sin(ya); for (const [hx, hy, hz, sx, sy, sz, mat = 'oak'] of o.hull || []) { const X = hx * s[0], Z = hz * s[2]; this.h.push(p[0] + X * c + Z * n, p[1] + hy * s[1], p[2] - X * n + Z * c, t0, sx * s[0], sy * s[1], sz * s[2], t1, ...[0, Math.sin(ya / 2), 0, Math.cos(ya / 2)], 0, 0, 0, 0, 40 + SURF[mat], 8 * g, .5, 0); }
+  }
+  /** Світло для кімнатної сітки й відблисків. i: сила, d: 1 світить донизу. */
+  light(x, y, z, i = 1, o = {}) { const c = o.c || [1, .70, .42]; this.lights.push({ p: this.p(x, y, z), c: c.map((v) => v * i), d: o.d || 0, i, fire: o.fire, day: o.day }); }
+  /** Вогонь у печі чи каміні. */
+  lamp(x, y, z, i, o = {}) { this.light(x, y, z, i, { c: [1.3, .46, .14], ...o }); }
+  /** Кімната: межі для відбиттів, у координатах об'єму. */
+  space(x0, z0, x1, z1, y0, y1) { const P = [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].map(([x, z]) => this.p(x, 0, z)), xs = P.map((p) => p[0]), zs = P.map((p) => p[2]), a = [Math.min(...xs), y0, Math.min(...zs)], b = [Math.max(...xs), y1, Math.max(...zs)]; this.spaces.push({ a, b, c: [(a[0] + b[0]) / 2, y0 + 1.5, (a[2] + b[2]) / 2] }); }
+  /** Прорізи, крізь які заходить денне світло: ділимо на шматки до 0,95 м. n: напрям назовні. */
+  window(w, a, b, y0, y1, off = 0) { const nx = Math.max(1, Math.ceil((b - a) / .95)), ny = Math.max(1, Math.ceil((y1 - y0) / .95)), A = (b - a) * (y1 - y0) / nx / ny, n = w.ax === 'z' ? [w.out, 0, 0] : [0, 0, w.out]; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) this.wins.push({ c: this.p(...onWall(w, a + (i + .5) * (b - a) / nx, y0 + (j + .5) * (y1 - y0) / ny, off)), a: A, n: this.v(...n) }); }
 
   /** Скляна панель: опуклий многокутник у локальних координатах. */
   pane(pts, n, t0, g = G.fac) {

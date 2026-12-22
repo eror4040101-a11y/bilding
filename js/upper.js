@@ -2,6 +2,7 @@
 // об'ємом: виходить уперед над терасою, має рамку, балкон на всю ширину і вікна в одну вісь
 // з нижніми. Стіни, дах і фасад кладе volume() з house.js, тут усе, чого немає в одноповерхового.
 
+import { livingTwo } from './rooms.js';
 import { M, G, ST, DROP, GROWX, GROWY, GROWZ, BH, Y0, TH, TP, WOOL_T, snap, clamp, solids, rects, splitRow, onWall, dimWall } from './kit.js';
 
 export const UP = Y0 + 3;       // підлога другого поверху
@@ -98,7 +99,7 @@ function glassRun(k, w, a, b, n, y0, y1, t0, ctx, open = -1) {
     const d = i === open ? s * .96 : 0, off = i === open ? -.09 * w.out : 0, u0 = a + i * s + .03 + d, u1 = u0 + s - .06;
     k.pane([onWall(w, u0, y0 + .06, off), onWall(w, u1, y0 + .06, off), onWall(w, u1, y1 - .12, off), onWall(w, u0, y1 - .12, off)], nrm, t0 + .016 + i * .001);
   }
-  ctx.q.glass += (b - a) * (y1 - y0);
+  ctx.q.glass += (b - a) * (y1 - y0); k.window(w, a, b, y0, y1);
 }
 
 export function skinTwo(k, e, ctx) {
@@ -167,7 +168,7 @@ export function casings(k, w, rnd) {
 }
 
 export function insideTwo(k, e, ctx) {
-  const { half, inner, zg, z1, back, Lz, Yt, under, stair: st, rooms, walls } = e, g = G.room, iA = ST.inside[0];
+  const { inner, zg, z1, back, Lz, Yt, under, stair: st, walls } = e, g = G.room, iA = ST.inside[0];
 
   // стеля першого поверху біла: дерево лишається знадвору, над терасою
   const cut = [{ a: st.z0, b: st.z9, y0: st.x0, y1: inner }];
@@ -203,78 +204,9 @@ export function insideTwo(k, e, ctx) {
   k.box((st.x0 + inner) / 2, UP + 1, st.z9 + .03, inner - st.x0, .05, .05, M.OAK, .93, .94, { type: GROWX, g });
   for (let x = st.x0 + .05; x < inner; x += .14) k.box(x, UP + .5, st.z9 + .03, .025, 1, .025, M.STEEL, .925, .938, { type: GROWY, g });
 
-  const y = Y0 + .055, t = (f) => .9 + f * .05, o = { type: DROP, from: [0, .7, 0], g };
-  const put = (y0) => (x, yy, z, sx, sy, sz, m, f, ex = {}) => k.box(x, y0 + yy + sy / 2, z, sx, sy, sz, m, t(f), t(f) + .014, { ...o, ...ex });
-  const B = put(y), U = put(UP + .055);
-  const cx = (.8 + inner) / 2, kw = inner - .82; // середина й ширина боку, ліворуч і праворуч від проходу
-  const cord = (x, z, y0, y1, gg = g) => k.box(x, (y0 + y1) / 2, z, .012, y1 - y0, .012, M.STEEL, t(.5), t(.5) + .01, { g: gg });
-
-  // кухня ліворуч, стіл ближче до скла
-  const kz = z1 + .42, tz = Math.max(z1 + 2.7, zg - 1.25);
-  B(-cx, 0, kz, kw, .86, .62, M.DARK, .05); B(-cx, .86, kz, kw + .02, .04, .65, M.STONE, .08);
-  B(-cx, 1.45, kz - .13, kw, .75, .36, M.OAK, .1); B(-cx, 1.43, kz - .05, kw - .1, .012, .05, M.LAMP, .4); B(-inner + .32, 0, kz, .62, 2.35, .64, M.DARK, .12);
-  if (Lz > 4.6) {
-    const iz = z1 + 1.95, iw = Math.min(2.4, kw - .4);
-    B(-cx, 0, iz, iw, .86, .85, M.OAK, .16); B(-cx, .86, iz, iw + .1, .05, .98, M.STONE, .2);
-    if (Lz > 5.3) for (let i = -1; i <= 1; i++) {
-      B(-cx + i * iw * .3, .62, iz + .72, .38, .05, .38, M.OAK, .26);
-      for (const [dx, dz] of [[-.15, -.15], [.15, -.15], [-.15, .15], [.15, .15]]) B(-cx + i * iw * .3 + dx, 0, iz + .72 + dz, .025, .62, .025, M.STEEL, .25);
-    }
-    for (const d of [-1, 0, 1]) { B(-cx + d * iw * .3, 1.62, iz, .2, .2, .2, M.LAMP, .5, { bev: 3 }); cord(-cx + d * iw * .3, iz, y + 1.82, CEIL); }
-  }
-  B(-cx, .72, tz, 2, .05, .92, M.OAK, .3);
-  for (const dx of [-.8, .8]) B(-cx + dx, 0, tz, .05, .72, .66, M.STEEL, .28);
-  for (const s of [-1, 1]) for (const dx of [-.62, 0, .62]) {
-    B(-cx + dx, .42, tz + s * .66, .42, .05, .42, M.FABRIC, .34, { bev: 1 }); B(-cx + dx, .46, tz + s * .85, .4, .42, .04, M.OAK, .35);
-    for (const [ax, az] of [[-.17, -.17], [.17, -.17], [-.17, .17], [.17, .17]]) B(-cx + dx + ax, 0, tz + s * .66 + az, .025, .42, .025, M.STEEL, .33);
-  }
-  for (const dx of [-.5, .5]) { B(-cx + dx, 1.5, tz, .34, .16, .34, M.LAMP, .52, { bev: 2 }); cord(-cx + dx, tz, y + 1.65, CEIL); }
-  B(-cx, .77, tz, .2, .24, .2, M.WHITE, .5, { bev: 2 });
-  k.lamps.push({ p: k.p(-cx, y + 1.6, (z1 + 1.9 + tz) / 2), c: 1.25 });
-
-  // камін на всю висоту, навпроти диван
-  const fw2 = Math.min(2.2, kw - .3), fz = z1 + .36, sz = z1 + Math.min(3.5, Lz - 1.25);
-  B(cx, 0, fz, fw2, 2.67, .5, M.STONE, .08); B(cx - .2, .42, fz + .03, 1.15, .66, .47, M.STEEL, .12); B(cx - .2, .45, fz + .27, .012, .34, .86, M.FIRE, .5, { yaw: Math.PI / 2 });
-  B(cx + fw2 / 2 - .22, .42, fz + .03, .3, 1.5, .47, M.DARK, .12);
-  for (let i = 0; i < 14; i++) B(cx + fw2 / 2 - .29 + (i % 2) * .14, .45 + (i >> 1) * .135, fz + .06, .12, .12, .45, M.PINE, .4 + i * .004);
-  B(cx, 0, sz - 1, 2.7, .02, 2, M.LINEN, .3);
-  B(cx, .1, sz, 2.4, .32, .95, M.FABRIC, .36, { bev: 1 }); B(cx, .1, sz + .37, 2.4, .72, .24, M.FABRIC, .38, { bev: 1 }); B(cx + .78, .1, sz - .8, .84, .32, .9, M.FABRIC, .37, { bev: 1 });
-  B(cx - .75, .42, sz + .1, .5, .16, .5, M.LINEN, .46, { bev: 2, yaw: .3 }); B(cx + .8, .42, sz + .05, .5, .16, .5, M.BOOK, .47, { bev: 2, yaw: -.2 });
-  B(cx - .35, 0, sz - 1.15, 1, .3, .62, M.OAK, .42); B(cx - .2, .3, sz - 1.1, .3, .04, .22, M.BOOK, .5); B(cx - .6, .3, sz - 1.2, .1, .2, .1, M.WHITE, .5, { bev: 2 });
-  B(inner - .3, 0, zg - .45, .05, 1.65, .05, M.STEEL, .44); B(inner - .3, 1.55, zg - .45, .34, .3, .34, M.LAMP, .5, { bev: 2 });
-  k.lamps.push({ p: k.p(cx + .3, y + 1.6, sz - .2), c: 1.05 }, { p: k.p(cx - .2, y + .7, fz + .9), c: .5, fire: true });
-
-  // тераса під виносом: два крісла зі столиком
-  for (const s of [-1, 1]) {
-    const ax = cx - .1 + s * .85, az = zg + 1.5;
-    B(ax, .22, az, .72, .13, .7, M.LINEN, .72, { bev: 1, yaw: -s * .22 }); B(ax, .3, az - .33, .72, .52, .11, M.LINEN, .73, { bev: 1, yaw: -s * .22 });
-    for (const dx of [-.39, .39]) B(ax + dx, 0, az, .05, .48, .68, M.OAK, .71, { yaw: -s * .22 });
-  }
-  B(cx - .1, 0, zg + 1.6, .46, .36, .46, M.OAK, .74);
-
-  // передпокій: шафа й лава
-  B(1.75, 0, z1 - .34, 1.7, 2.3, .44, M.OAK, .22); B(inner - .3, .4, z1 - .34, .4, .06, .4, M.OAK, .25);
-
-  // спальня з балконом
-  const bz = z1 + 1.35;
-  U(-cx, .06, bz, 1.95, .26, 2.15, M.OAK, .2); U(-cx, .32, bz + .02, 1.8, .2, 2.05, M.LINEN, .25, { bev: 1 }); U(-cx, .5, bz + .4, 1.88, .07, 1.35, M.FABRIC, .3, { bev: 1 });
-  U(-cx, 0, z1 + .16, kw, 1.15, .08, M.OAK, .18);
-  for (const d of [-1, 1]) { U(-cx + d * .45, .52, z1 + .55, .66, .15, .4, M.LINEN, .35, { bev: 2 }); U(-cx + d * 1.22, .15, z1 + .42, .42, .32, .38, M.OAK, .3); U(-cx + d * 1.22, .47, z1 + .42, .15, .22, .15, M.LAMP, .4, { bev: 2 }); }
-  U(-cx, 0, bz + 1.1, 2.9, .02, 1.7, M.LINEN, .16);
-  const wn = Math.round((inner - .7) / .75), ww = (inner - .7) / wn;
-  for (let i = 0; i < wn; i++) U(.66 + (i + .5) * ww, .06, z1 + .42, ww - .008, 2.14, .62, M.WHITE, .22 + i * .01);
-  U(.66 + (inner - .7) / 2, 0, z1 + .4, inner - .74, .06, .56, M.DARK, .21);
+  livingTwo(k, { ...e, UP });
   k.box(1.05, (UP + 2.2 + under(1.05)) / 2, z1 + .26, .44, under(1.05) - UP - 2.2, .34, M.PLASTER, iA + .02, iA + .04, { type: GROWY, g: G.roof });
-  for (const s of [-1, 1]) {
-    const ax = cx + s * .62, az = zg - 1.05;
-    U(ax, .22, az, .72, .14, .7, M.FABRIC, .5, { bev: 1, yaw: -s * .25 }); U(ax, .3, az - .32, .72, .55, .12, M.FABRIC, .51, { bev: 1, yaw: -s * .25 });
-    for (const dx of [-.38, .38]) U(ax + dx, 0, az, .05, .5, .66, M.OAK, .49, { yaw: -s * .25 });
-  }
-  U(cx, 0, zg - .95, .4, .42, .4, M.OAK, .52);
-  for (const [dx, dz, h] of [[-.28, .1, 2.5], [.05, -.22, 2.95], [.3, .16, 2.2]]) { const z = (z1 + zg) / 2 + .3 + dz; U(dx, h, z, .3, .3, .3, M.LAMP, .52, { bev: 3, g: G.roof }); cord(dx, z, UP + .055 + h + .29, under(dx), G.roof); }
-  k.lamps.push({ p: k.p(0, UP + 2.5, (z1 + zg) / 2 + .3), c: 1.1 });
-
-  // світло між поверхами дістає і до нижньої, і до верхньої кімнати; коли дах знято, піднімається до верхньої
-  k.lamps.push({ p: k.p((st.x0 + inner) / 2, UP - .4, st.z9 + .1), c: 1.1, up: 1.9 });
-  for (const s of [1, -1]) for (const r of rooms) if (!r.f && r.s === s && r.kind !== 'bath') k.lamps.push({ p: k.p((r.x0 + r.x1) / 2, UP - .3, (r.z0 + r.z1) / 2), c: 1, up: 1.8 });
+  // світло у передпокої, коридорах і біля сходів
+  for (const [x, z] of [[0, z1 - 1.4], [0, (z1 + back) / 2 - 1]]) { k.light(x, CEIL - .12, z, .34, { d: .7, day: 1 }); k.light(x, UP + 2.35, z, .30, { d: .3, day: 1 }); }
+  k.light((st.x0 + inner) / 2, UP + 2.2, (st.z0 + st.z9) / 2, .5); for (let i = 0; i < 6; i++) k.light((i % 3 - 1) * inner * .62, CEIL - .12, z1 + Lz * (i < 3 ? .34 : .74), .22, { d: .9 });
 }

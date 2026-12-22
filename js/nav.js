@@ -11,7 +11,7 @@ export class Nav {
   /** T: скільки вже збудовано. trees: [[x, z, …]] стовбури навколо. */
   constructor(house, T, trees = []) {
     this.house = house; this.T = T;
-    const b = house.boxes, n = house.count, vis = this.vis = new Uint8Array(n);
+    const b = this.b = new Float32Array(house.boxes.length + house.proxy.length); b.set(house.boxes); b.set(house.proxy, house.boxes.length); const n = this.n = b.length / 20, vis = this.vis = new Uint8Array(n);
     let x0 = -house.S / 2, x1 = house.S / 2 + (house.wing ? house.wing.L : 0), z0 = -house.L / 2, z1 = house.L / 2;
     this.x0 = x0 - PAD; this.z0 = z0 - PAD; this.w = Math.ceil((x1 - x0 + 2 * PAD) / C); this.h = Math.ceil((z1 - z0 + 2 * PAD) / C);
     const N = this.w * this.h, floors = house.floors;
@@ -143,7 +143,7 @@ export class Nav {
   }
   /** Промінь від камери: перша деталь або земля. open: дах знято. */
   ray(o, d, open = false) {
-    const b = this.house.boxes, n = this.house.count; let t = 1e9, id = -1, nx = 0, ny = 1, nz = 0;
+    const b = this.b, n = this.n; let t = 1e9, id = -1, nx = 0, ny = 1, nz = 0;
     if (d[1] < -1e-4) { const k = -o[1] / d[1]; if (k < 70) t = k; }
     for (let i = 0; i < n; i++) {
       if (!this.vis[i]) continue;
