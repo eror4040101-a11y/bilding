@@ -1,0 +1,443 @@
+// Сторінка: сценарій на гортанні, калькулятор, графік оплати, форма.
+// Одна модель будинку (house.js) дає і картинку, і всі цифри на сторінці.
+
+import { makeHouse, STAGES, ST, laidAt } from './house.js?v=1';
+import { World, pickQuality, TIERS } from './world.js?v=1';
+
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const nf = new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 1 });
+const num = (v) => nf.format(v).replace(/\s/g, '\u00a0'), uah = (v) => `${num(v)}\u00a0грн`;
+const plural = (v, one, few, many) => { const a = v % 100, b = v % 10; return a > 10 && a < 20 ? many : b === 1 ? one : b > 1 && b < 5 ? few : many; };
+const weeksText = (v) => `${v}\u00a0${plural(v, 'тиждень', 'тижні', 'тижнів')}`;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const narrow = matchMedia('(max-width: 960px)');
+
+const NAMES = { site: 'Ділянка', slab: 'Плита', walls: 'Стіни', roof: 'Дах', warm: 'Тепло', inside: 'Усередині', keys: 'Ключі' };
+const PACK = { box: { name: 'коробка', T: ST.roof[1] }, warm: { name: 'тепла коробка', T: ST.warm[1] - .001 }, full: { name: 'під ключ', T: 1 } };
+const FAC = { larch: 'фасад із модрини', graphite: 'графітова дошка', white: 'біла штукатурка' };
+const FLOORS = { 1: 'один поверх', 2: 'два поверхи' };
+
+// ---------------------------------------------------------------- стан і цифри
+const cfg = { area: 142, floors: 1, pack: 'full', fac: 'larch' };
+let house = makeHouse(cfg), world = null, canvas = $('.scene'), live = false, dirty = true;
+
+const story = $('#start'), calc = $('#calc'), stage = $('#stage'), plan = $('#plan');
+const pad = $('#view'), acts = Object.fromEntries($$('[data-act]').map((e) => [e.dataset.act, e]));
+
+function weekRange(name) {
+  const w = house.est.weeks; let a = 1;
+  for (const s of STAGES) { if (s === name) return [a, a + w[s] - 1]; a += w[s]; }
+  return [1, 1];
+}
+const rangeText = (name) => { const [a, b] = weekRange(name); return a === b ? `тиждень ${a}` : `тижні ${a}–${b}`; };
+
+/** Скільки тижнів минуло на момент T. */
+function weeksAt(T) {
+  const w = house.est.weeks; let a = 0;
+  for (const s of STAGES) { const [t0, t1] = ST[s], f = clamp((T - t0) / (t1 - t0)); a += w[s] * f; if (f < 1) break; }
+  return a;
+}
+const paidAt = (T) => STAGES.reduce((sum, s) => sum + (T >= ST[s][1] - .0015 ? house.est.sum[s] : 0), 0);
+
+function buildLine() {
+  const w = house.est.weeks;
+  $('#line').innerHTML = STAGES.map((s) => `<li style="--w:${w[s]}"><button type="button" data-jump="${s}"><span class="cells">${'<i></i>'.repeat(w[s])}</span>${NAMES[s]}</button></li>`).join('');
+  line.cells = $$('#line i'); line.btn = $$('#line button'); line.lit = -1; line.now = '';
+}
+const line = { cells: [], btn: [], lit: -1, now: '' };
+
+function fillNumbers() {
+  const { q, est, S, L } = house, full = est.pack.full;
+  const f = {
+    size: `${num(S)} × ${num(L)}\u00a0м`, slab: `${num(q.slab)}\u00a0м²`, concrete: `${num(q.concrete)}\u00a0м³`, blocks: num(q.blocks), rafters: `${num(q.rafters)}\u00a0шт.`,
+    roof: `${num(q.roof)}\u00a0м²`, glass: `${num(q.glass)}\u00a0м²`, fac: `${num(q.fac)}\u00a0м²`, rooms: num(q.rooms), weeks: full.weeks, total: num(full.total),
+  };
+  for (const e of $$('[data-f]')) e.textContent = f[e.dataset.f];
+  for (const e of $$('[data-sum]')) e.textContent = uah(est.sum[e.dataset.sum]);
+  for (const e of $$('[data-when]')) e.textContent = rangeText(e.dataset.when);
+  for (const e of $$('[data-pack]')) e.textContent = `${num(est.pack[e.dataset.pack].m2)}\u00a0грн/м²`;
+  for (const e of $$('[data-m2]')) e.textContent = `${num(est.pack[e.dataset.m2].m2)}\u00a0грн/м²`;
+  $('[data-weeks-acc]').textContent = weeksText(full.weeks);
+}
+
+function fillCalc() {
+  const p = house.est.pack[cfg.pack], area = $('#area');
+  area.value = cfg.area; area.style.setProperty('--v', `${(cfg.area - 60) / 2.4}%`);
+  $('#area-out').textContent = `${cfg.area}\u00a0м²`;
+  area.setAttribute('aria-valuetext', `${cfg.area} квадратних метрів`);
+  for (const k of ['floors', 'pack', 'fac']) for (const i of $$(`input[name=${k}]`)) i.checked = i.value === String(cfg[k]);
+  const two = $('input[name=floors][value="2"]'); two.disabled = cfg.area < 100; $('#floors-note').hidden = !two.disabled;
+  for (const i of $$('input[name=fac]')) i.disabled = cfg.pack === 'box';
+  $('#sum').textContent = uah(p.total);
+  $('#meta').textContent = `${weeksText(p.weeks)}, ${num(house.S)} × ${num(house.L)}\u00a0м${house.wing ? ' і крило' : ''}, ${num(house.q.blocks)}\u00a0${plural(house.q.blocks, 'блок', 'блоки', 'блоків')}`;
+  const what = `${cfg.area}\u00a0м², ${FLOORS[cfg.floors]}, ${PACK[cfg.pack].name}${cfg.pack === 'box' ? '' : `, ${FAC[cfg.fac]}`}`;
+  $('#pick').textContent = `${what}. ${uah(p.total)}, ${weeksText(p.weeks)}.`;
+
+  // графік оплати
+  const words = { 4: 'Чотири етапи, чотири платежі', 5: 'П\'ять етапів, п\'ять платежів', 7: 'Сім етапів, сім платежів' };
+  $('#pay-h').textContent = words[p.stages.length];
+  $('#pay-sub').textContent = `Порахували для дому, який зараз у калькуляторі: ${cfg.area}\u00a0м², ${PACK[cfg.pack].name}.`;
+  $('#pay-total').textContent = uah(p.total);
+  let x = 0;
+  const rows = p.stages.map((s) => { const v = house.est.sum[s], r = { s, v, x: x / p.total * 100, w: v / p.total * 100 }; x += v; return r; });
+  const list = $('#pay-list');
+  if (list.children.length !== rows.length) list.innerHTML = rows.map(() => '<li><b></b><span></span><div class="bar" aria-hidden="true"><i></i></div><em></em></li>').join('');
+  rows.forEach((r, i) => {
+    const li = list.children[i];
+    li.children[0].textContent = NAMES[r.s]; li.children[1].textContent = rangeText(r.s); li.children[3].textContent = uah(r.v);
+    li.children[2].firstChild.style.cssText = `--x:${r.x.toFixed(2)}%;--s:${r.w.toFixed(2)}%`;
+  });
+}
+
+function setConfig(patch) {
+  const before = `${cfg.area}|${cfg.floors}|${cfg.fac}`;
+  Object.assign(cfg, patch);
+  if (cfg.area < 100) cfg.floors = 1;
+  if (`${cfg.area}|${cfg.floors}|${cfg.fac}` !== before) {
+    house = makeHouse(cfg); if (live) world.setHouse(house);
+    fillNumbers(); buildLine();
+  }
+  fillCalc(); dirty = true; wake();
+}
+
+// ---------------------------------------------------------------- сценарій
+// довжина у відсотках висоти екрана; T, час доби й вечірнє світло від і до
+const SEG = [
+  { id: 'hero', len: 50, T: [1, 1], day: [3, 3], night: [1, 1] },
+  { id: 'rewind', len: 120, T: [1, 0], day: [3, 0], night: [1, 0] },
+  { id: 'site', len: 80, day: [0, .2] },
+  { id: 'slab', len: 110, day: [.2, .6] },
+  { id: 'walls', len: 145, day: [.6, 1] },
+  { id: 'roof', len: 120, day: [1, 1.45] },
+  { id: 'warm', len: 120, day: [1.45, 1.95] },
+  { id: 'inside', len: 110, day: [1.95, 2.25], night: [0, .4] },
+  { id: 'keys', len: 85, day: [2.25, 3], night: [.4, 1] },
+  { id: 'enter', len: 140, T: [1, 1], day: [3, 3], night: [1, 1] },
+];
+let at = 0;
+for (const s of SEG) { s.from = at; at += s.len; if (ST[s.id]) s.T = ST[s.id]; s.night ||= [0, 0]; }
+const LEN = at;
+story.style.height = `${LEN + 100}vh`;
+const seg = (id) => SEG.find((s) => s.id === id);
+const key = (id, f, pos, tgt, fov, sx = .2, sy = 0, inn = 0) => ({ at: seg(id).from + seg(id).len * f, v: [...pos, ...tgt, fov, sx, sy, inn] });
+const KEYS = [
+  key('hero', 0, [15.6, 1.75, 27.4], [0, 3.6, 3], 32, .36, -.03),
+  key('hero', 1, [16.4, 2, 28.4], [0, 3.5, 3], 32, .34, -.03),
+  key('rewind', .55, [19.6, 7.8, 30.5], [0, 1.7, 0], 34, .2),
+  key('rewind', 1, [18.4, 8.7, 28.6], [0, .2, 0], 34, .27),
+  key('site', 1, [15.6, 5.6, 26.8], [0, .2, .8], 34, .29),
+  key('slab', .5, [13.8, 4.5, 25.4], [0, .3, 1.5], 34, .3),
+  key('slab', 1, [14.2, 3.6, 24.6], [0, .8, 1], 34, .3),
+  key('walls', .5, [17, 2.6, 23], [.6, 1.8, .5], 35, .28),
+  key('walls', 1, [15.6, 4.2, 25.8], [0, 2.4, 1], 34, .31),
+  key('roof', .5, [19.4, 9.6, 23.6], [0, 3.1, 0], 34, .3),
+  key('roof', 1, [19.6, 6.6, 25.4], [0, 3.1, 0], 34, .3),
+  key('warm', .5, [21.4, 2.8, 19.4], [1, 2.9, .4], 34, .28),
+  key('warm', 1, [17, 2.3, 24.6], [.3, 3, 2], 34, .31),
+  key('inside', .5, [6.4, 2.3, 24.2], [0, 2.7, 4], 34, .31),
+  key('inside', 1, [7.6, 2.1, 24], [0, 2.7, 4], 34, .31),
+  key('keys', 1, [13.6, 1.9, 26.6], [0, 3.3, 3], 33, .33),
+  key('enter', .38, [4.4, 1.85, 18.6], [0, 2, 6], 40, .08),
+  key('enter', .72, [.5, 1.75, 11.2], [-.1, 1.8, 3], 50, 0, 0, 1),
+  key('enter', 1, [.5, 1.68, 7], [-1, 1.5, 0], 60, 0, 0, 1),
+];
+/** Плавна траєкторія через усі ключі (Ермітів сплайн із нерівним кроком). */
+function track(p) {
+  let i = 0; while (i < KEYS.length - 2 && p > KEYS[i + 1].at) i++;
+  const a = KEYS[i], b = KEYS[i + 1], h = b.at - a.at, t = clamp((p - a.at) / h), pr = KEYS[i - 1] || a, nx = KEYS[i + 2] || b;
+  const t2 = t * t, t3 = t2 * t, h0 = 2 * t3 - 3 * t2 + 1, h1 = t3 - 2 * t2 + t, h2 = -2 * t3 + 3 * t2, h3 = t3 - t2;
+  return a.v.map((v, k) => {
+    const ma = pr === a ? 0 : (b.v[k] - pr.v[k]) / (b.at - pr.at), mb = nx === b ? 0 : (nx.v[k] - a.v[k]) / (nx.at - a.at);
+    return h0 * v + h1 * h * ma + h2 * b.v[k] + h3 * h * mb;
+  });
+}
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k);
+/** Кути фундаменту, звиси й гребінь: усе, що має влізти в кадр. */
+function corners(h, lift = 0) {
+  const P = [];
+  for (const v of h.vols) {
+    const c = Math.cos(v.yaw), s = Math.sin(v.yaw), hx = v.S / 2 + .45, hz = v.L / 2 + .3, top = mix(v.ridge, v.Yt, lift);
+    const put = (x, y, z) => P.push([v.x + x * c + z * s, y, v.z - x * s + z * c]);
+    for (const z of [-hz, hz]) { put(0, top, z); for (const x of [-hx, hx]) { put(x, v.Yt, z); put(x, 0, z); } }
+  }
+  for (const x of [-1, 1]) P.push([x * h.S / 2, 0, h.L / 2 + 3]);
+  return P;
+}
+/** Межі точок у кадрі для камери, що дивиться на o з напрямку dir: (відстань, tan(кут / 2)) → [x0, x1, y0, y1]. */
+function shape(P, o, dir, asp) {
+  const h = Math.hypot(dir[0], dir[2]) || 1e-6, R = [dir[2] / h, 0, -dir[0] / h], U = [-dir[1] * dir[0] / h, h, -dir[1] * dir[2] / h];
+  const Q = P.map((p) => { const d = add(p, o, -1); return [dot(d, R) / asp, dot(d, U), dot(d, dir)]; });
+  return (D, t) => { const b = [9, -9, 9, -9]; for (const [x, y, z] of Q) { const w = 1 / (Math.max(D - z, 1) * t), px = x * w, py = y * w; b[0] = Math.min(b[0], px); b[1] = Math.max(b[1], px); b[2] = Math.min(b[2], py); b[3] = Math.max(b[3], py); } return b; };
+}
+/** Відстань, за якої дім займає задане місце rect = [x0, x1, y0, y1]. Далі за far уже ростуть сосни: там ширшає кут. */
+function place(P, o, dir, asp, t, rect, far) {
+  const at = shape(P, o, dir, asp); let D = far;
+  for (let i = 0; i < 12; i++) { const b = at(D, t); D *= Math.max((b[1] - b[0]) / (rect[1] - rect[0]), (b[3] - b[2]) / (rect[3] - rect[2])); if (D > far) { t *= D / far; D = far; } }
+  return { D, t, b: at(D, t) };
+}
+const deg = (t) => Math.atan(t) * 360 / Math.PI, tan = (f) => Math.tan(f * Math.PI / 360);
+
+const REF = house, REF_P = corners(REF);
+/** Кадри поставлені для дому 142 м². Інший дім стає на те саме місце екрана. */
+function frameCam(v) {
+  const pos = v.slice(0, 3), tgt = v.slice(3, 6), inn = clamp(v[9]), dz = house.zg - REF.zg;
+  let a = { pos, tgt, fov: v[6], shift: [v[7], v[8]] };
+  if (inn < 1 && (house.S !== REF.S || house.L !== REF.L || house.wing || house.floors > 1)) {
+    const d = add(pos, tgt, -1), D0 = Math.hypot(...d), dir = d.map((q) => q / D0), asp = 16 / 9, r = shape(REF_P, tgt, dir, asp)(D0, tan(v[6]));
+    const o = [house.center[0] + tgt[0], tgt[1] * house.height / REF.height, tgt[2] + (house.L - REF.L) * .3], p = place(corners(house), o, dir, asp, tan(v[6]), r, 45);
+    a = { pos: add(o, dir, p.D), tgt: o, fov: deg(p.t), shift: [v[7] + (r[0] + r[1] - p.b[0] - p.b[1]) / 2, v[8] + mix(r[2] - p.b[2], (r[2] + r[3] - p.b[2] - p.b[3]) / 2, .6)] };
+    a.pos[1] = Math.max(1.2, a.pos[1]);
+  }
+  // екран, ближчий до квадрата: ширшає кут, щоб дім не ховався за карткою
+  const asp = view.w / view.h;
+  a.fov = mix(deg(tan(a.fov) * clamp(16 / 9 / asp, 1, 1.42)), a.fov, inn);
+  // вузький екран: дім на всю ширину над карткою
+  const up = clamp((1.25 - asp) / .7), lerp = (p, q, k) => p.map((x, i) => mix(x, q[i], k));
+  if (up > 0 && inn < 1) {
+    const d = add(a.pos, a.tgt, -1), D0 = Math.hypot(...d), dir = d.map((q) => q / D0), p = place(corners(house), a.tgt, dir, asp, .5, [-1.03, 1.03, .04, .84], D0);
+    a = { pos: lerp(a.pos, add(a.tgt, dir, p.D), up), tgt: a.tgt, fov: mix(a.fov, deg(p.t), up), shift: lerp(a.shift, [-(p.b[0] + p.b[1]) / 2, .42 - (p.b[2] + p.b[3]) / 2], up) };
+  }
+  if (inn > 0) {
+    const t = v[6] + (Math.min(68, deg(tan(v[6]) / Math.min(1, asp))) - v[6]) * up;
+    pos[2] += dz; tgt[2] += dz;
+    a = { pos: lerp(a.pos, pos, inn), tgt: lerp(a.tgt, tgt, inn), fov: mix(a.fov, t, inn), shift: lerp(a.shift, [v[7] * (1 - up), .4 * up], inn) };
+  }
+  return a;
+}
+
+const view = { w: 1, h: 1, scale: 1 };
+const S = { T: 1, day: 3, night: 1, lift: 0, time: 0, cam: null };
+let sp = 0, shownPaid = -1, mode = '', last = 0, active = 0, on = '';
+
+function segAt(p) { let s = SEG[0]; for (const x of SEG) if (p >= x.from) s = x; return [s, clamp((p - s.from) / s.len)]; }
+
+function storyTarget() { const r = story.getBoundingClientRect(); return clamp(-r.top / (r.height - innerHeight)) * LEN; }
+
+function stepStory(dt) {
+  const tp = storyTarget(), d = tp - sp;
+  sp = reduced || mode !== 'story' ? tp : sp + d * (1 - Math.exp(-dt * (Math.abs(d) > 260 ? 9 : 5.2)));
+  if (Math.abs(tp - sp) < .02) sp = tp; else active = performance.now();
+  const [s, f] = segAt(sp), isStage = !!ST[s.id];
+  const g = isStage ? clamp(f / .8) : s.id === 'rewind' ? smooth(.04, .96, f) : f;
+  S.T = mix(s.T[0], s.T[1], g); S.day = mix(s.day[0], s.day[1], s.id === 'keys' ? smooth(0, .8, f) : g); S.night = mix(s.night[0], s.night[1], s.id === 'keys' ? smooth(.1, .8, f) : g); S.lift = 0;
+  S.cam = frameCam(track(sp)); S.glow = s.id === 'enter' ? 1 - .72 * smooth(.5, .95, f) : 1;
+  stage.style.setProperty('--veil', (s.id === 'hero' ? 1 : s.id === 'rewind' ? mix(1, narrow.matches ? .5 : .35, smooth(0, .4, f)) : s.id === 'enter' ? smooth(.55, .8, f) * .75 : narrow.matches ? .35 : 0).toFixed(3));
+  // яка картка на екрані
+  const show = s.id === 'hero' ? (f < .7 ? 'hero' : '') : s.id === 'rewind' ? (f > .1 && f < .84 ? 'rewind' : '') : s.id === 'enter' ? (f > .6 ? 'enter' : '') : f > .03 && f < .975 ? s.id : '';
+  if (show !== on) { acts[on]?.classList.remove('is-on'); acts[show]?.classList.add('is-on'); on = show; }
+  if (isStage) acts[s.id].classList.toggle('is-done', f >= .8);
+  hud(s, dt);
+  return [s, f];
+}
+
+const liveEl = { blocks: $('[data-live=blocks]'), week: $('[data-live=week]'), word: $('[data-live=weekword]'), paid: $('[data-live=paid]') };
+const put = (e, v) => { if (e.textContent !== v) e.textContent = v; };
+function hud(s, dt) {
+  const w = weeksAt(S.T), total = house.est.pack.full.weeks, lit = Math.floor(w + .5);
+  put(liveEl.week, String(clamp(Math.ceil(w - .01), 1, total))); put(liveEl.word, `з\u00a0${total}`);
+  if (s.id === 'walls') put(liveEl.blocks, num(laidAt(S.T, house.q.blocks)));
+  if (lit !== line.lit) { line.cells.forEach((c, i) => c.classList.toggle('is-lit', i < lit)); line.lit = lit; }
+  const now = ST[s.id] ? s.id : S.T >= 1 ? 'keys' : '';
+  if (now !== line.now) { line.btn.forEach((b) => { const y = b.dataset.jump === now; b.classList.toggle('is-now', y); y ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'); }); line.now = now; }
+  const paid = paidAt(S.T);
+  if (shownPaid < 0 || reduced) shownPaid = paid;
+  shownPaid += (paid - shownPaid) * (1 - Math.exp(-dt * 7)); if (Math.abs(paid - shownPaid) < 500) shownPaid = paid; else active = performance.now();
+  put(liveEl.paid, uah(Math.round(shownPaid / 100) * 100));
+}
+
+const jump = (id, f = .45) => { const s = seg(id), y = story.offsetTop + (s.from + s.len * f) / LEN * (story.offsetHeight - innerHeight); scrollTo({ top: y, behavior: reduced ? 'auto' : 'smooth' }); };
+
+// ---------------------------------------------------------------- калькулятор: камера навколо дому
+const orb = { az: .6, el: .15, taz: .6, tel: .15, lift: 0, dusk: 0, keep: .15, D: 40, sx: 0, sy: 0, fov: 34 };
+const box = [0, 1, 0, 1]; // вільне місце для дому поруч із панеллю: [x0, x1, y0, y1] у координатах кадру
+
+function fitHouse(az, el, lift) {
+  const asp = view.w / view.h, ce = Math.cos(el), dir = [Math.sin(az) * ce, Math.sin(el), Math.cos(az) * ce], o = [house.center[0], mix(house.height * .4, 1.4, lift), .6];
+  const { D, t, b } = place(corners(house, lift), o, dir, asp, tan(34), box, 37);
+  return { D, o, dir, fov: deg(t), sx: (box[0] + box[1] - b[0] - b[1]) / 2, sy: (box[2] + box[3] - b[2] - b[3]) / 2 };
+}
+function measure() {
+  const p = $('.calc__pin').getBoundingClientRect(), v = pad.getBoundingClientRect(), W = view.w, H = view.h, small = narrow.matches;
+  const x0 = v.left + W * .025, x1 = v.right - W * (small ? .025 : .004), y0 = v.top - p.top + (small ? 62 : 18), y1 = v.bottom - p.top - (small ? 34 : 84);
+  box[0] = x0 / W * 2 - 1; box[1] = x1 / W * 2 - 1; box[2] = 1 - y1 / H * 2; box[3] = 1 - y0 / H * 2;
+}
+let T2 = 1, day2 = 1.62, night2 = 0;
+function stepCalc(dt, fresh) {
+  const goal = PACK[cfg.pack].T, near = (a, b, k) => (fresh || reduced ? b : a + (b - a) * (1 - Math.exp(-dt * k)));
+  if (fresh) T2 = goal; else if (reduced) T2 = goal; else T2 += clamp(goal - T2, -.17 * dt, .17 * dt);
+  day2 = near(day2, orb.dusk ? 3 : 1.62, 2.6); night2 = near(night2, orb.dusk, 2.6);
+  orb.az = near(orb.az, orb.taz, 9); orb.el = near(orb.el, orb.tel, 7);
+  S.lift = near(S.lift, orb.lift, 3.2);
+  if (Math.abs(goal - T2) + Math.abs(day2 - (orb.dusk ? 3 : 1.62)) + Math.abs(orb.az - orb.taz) + Math.abs(orb.el - orb.tel) + Math.abs(S.lift - orb.lift) > .004) active = performance.now();
+  S.T = T2; S.day = day2; S.night = night2 * smooth(.9, .98, T2);
+  const g = fitHouse(orb.az, orb.el, S.lift);
+  orb.D = near(orb.D, g.D, 8); orb.sx = near(orb.sx, g.sx, 8); orb.sy = near(orb.sy, g.sy, 8); orb.fov = near(orb.fov, g.fov, 8);
+  if (Math.abs(orb.D - g.D) > .02) active = performance.now();
+  S.cam = { pos: add(g.o, g.dir, orb.D), tgt: g.o, fov: orb.fov, shift: [orb.sx, orb.sy] }; S.glow = 1;
+  stage.style.setProperty('--veil', '0');
+}
+
+// ---------------------------------------------------------------- запасний варіант без 3D
+const PICS = { site: 'site', slab: 'slab', walls: 'walls', roof: 'roof', warm: 'warm', inside: 'inside', keys: 'hero', hero: 'hero', enter: 'enter' };
+const stills = { now: 'hero', img: { hero: $('.still') } };
+function showStill(name) {
+  if (name === stills.now) return;
+  let i = stills.img[name];
+  if (!i) { i = new Image(); i.className = 'still'; i.alt = ''; i.src = `img/scene/${name}.jpg`; stage.insertBefore(i, $('.scene')); stills.img[name] = i; }
+  const go = () => { if (stills.want !== name) return; stills.img[stills.now].classList.remove('is-on'); i.classList.add('is-on'); stills.now = name; };
+  stills.want = name; i.decode ? i.decode().then(go, go) : go();
+}
+function drawStill(s, f) {
+  if (mode === 'calc') return showStill({ box: 'roof', warm: 'warm', full: 'h-bir' }[cfg.pack]);
+  showStill(s.id === 'rewind' ? (f < .5 ? 'hero' : 'site') : s.id === 'enter' && f < .5 ? 'hero' : PICS[s.id]);
+}
+
+// ---------------------------------------------------------------- кадр за кадром
+const parallax = { x: 0, y: 0, tx: 0, ty: 0 };
+let lastDraw = 0;
+
+// темп: коли пристрій не встигає, спершу зменшуємо роздільність, потім беремо простішу сцену
+const pace = { gaps: [], rest: [], skip: 30, vs: 16.7, swap: false };
+const FLOOR = { high: .85, mid: .7, low: .55 };
+const pick = (a, k) => a.sort((x, y) => x - y)[Math.floor(a.length * k)];
+function keepPace(gap) {
+  if (pace.skip > 0) { pace.skip--; return; }
+  const g = pace.gaps; g.push(gap);
+  if (g.length < 40 && !(g.length >= 10 && g.reduce((a, b) => a + b, 0) > 900)) return;
+  const ms = pick(g, .5); pace.gaps = [];
+  if (pace.swap || ms < Math.max(22, pace.vs * 1.35)) return;
+  const q = world.q, least = Math.min(devicePixelRatio || 1, q.dpr) * FLOOR[q.tier], next = TIERS[TIERS.indexOf(q.tier) + 1], tight = view.scale <= least + .01;
+  if (next && (tight || ms > 45)) boot(next);
+  else if (!tight) { view.scale = Math.max(least, view.scale * (ms > 28 ? .76 : .87)); size(); }
+  pace.skip = 14;
+}
+function wake() { active = performance.now(); }
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.1, (now - last) / 1000 || .016); last = now;
+  const a = story.getBoundingClientRect(), b = calc.getBoundingClientRect(), h = innerHeight;
+  const m = a.bottom > 0 ? 'story' : b.top < h && b.bottom > 0 ? 'calc' : '';
+  togglePlan(a.bottom, h);
+  if (!m) { mode = m; return; }
+  const fresh = m !== mode;
+  let cur = null;
+  if (m === 'story') { if (fresh) { mode = 'x'; } cur = stepStory(dt); } else stepCalc(dt, fresh);
+  mode = m;
+  if (!live) { if (dt < .1 && pace.rest.length < 120) pace.rest.push(dt * 1000); drawStill(...(cur || [{ id: 'calc' }, 0])); return; }
+  // коли нічого не рухається, вистачає тридцяти кадрів: лише вітер у кронах
+  const idle = now - active > 1800;
+  if (idle && now - lastDraw < 32 && !fresh) return;
+  if (reduced && idle && !dirty && !fresh) return;
+  const gap = now - lastDraw; lastDraw = now; dirty = false;
+  if (idle || fresh || gap > 900) pace.skip = Math.max(pace.skip, 2); else keepPace(gap);
+  S.time = reduced ? 2 : (S.time + dt) % 3600;
+  const e = 1 - Math.exp(-dt * 3); parallax.x += (parallax.tx - parallax.x) * e; parallax.y += (parallax.ty - parallax.y) * e;
+  const c = S.cam; c.pos = [c.pos[0] + parallax.x * .5, Math.max(.7, c.pos[1] - parallax.y * .22), c.pos[2] - parallax.x * .3];
+  world.render(S);
+}
+
+const togglePlan = (bottom, h) => plan.classList.toggle('is-off', bottom < h * .92);
+function size() {
+  view.w = stage.clientWidth; view.h = stage.clientHeight;
+  measure();
+  if (live) { world.resize(view.w * view.scale, view.h * view.scale); dirty = true; }
+}
+
+function fail() {
+  live = false; for (const c of $$('.scene')) c.hidden = true;
+  $('.tools').hidden = true; $('.hint').hidden = true;
+  pad.removeAttribute('tabindex'); pad.removeAttribute('role'); pad.removeAttribute('aria-label');
+}
+/** Запускає сцену. Удруге викликається з простішим рівнем: нова готується поруч і плавно заступає стару. */
+function boot(tier) {
+  const old = world, was = canvas, cv = old ? was.cloneNode() : was; let w;
+  const giveUp = () => { if (old) cv.remove(); else fail(); };
+  if (old) { pace.swap = true; cv.classList.remove('is-live'); was.after(cv); }
+  try { w = new World(cv, pickQuality(tier)); } catch { giveUp(); return; }
+  cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (cv === canvas) fail(); });
+  const wait = () => {
+    try { if (!w.ready()) { setTimeout(wait, 40); return; } } catch (e) { console.warn(e); giveUp(); return; }
+    if (pace.rest.length > 12) pace.vs = clamp(pick(pace.rest, .3), 6, 34);
+    world = w; canvas = cv; view.scale = Math.min(devicePixelRatio || 1, w.q.dpr); pace.gaps = []; pace.skip = 30; pace.swap = false;
+    w.setHouse(house); live = true; size(); wake();
+    requestAnimationFrame(() => requestAnimationFrame(() => cv.classList.add('is-live')));
+    if (old) { setTimeout(() => { was.remove(); old.dispose(); }, 1200); return; }
+    mode = ''; pad.tabIndex = 0; pad.setAttribute('role', 'application'); pad.setAttribute('aria-label', 'Модель дому. Стрілки обертають її.');
+  };
+  wait();
+}
+
+// ---------------------------------------------------------------- події
+addEventListener('resize', () => { size(); wake(); });
+addEventListener('scroll', () => { wake(); tone(); }, { passive: true });
+if (matchMedia('(pointer: fine)').matches && !reduced) addEventListener('pointermove', (e) => { parallax.tx = e.clientX / innerWidth * 2 - 1; parallax.ty = e.clientY / innerHeight * 2 - 1; wake(); }, { passive: true });
+
+const top = $('#top'), TONES = [[story, 'scene'], [$('#deal'), 'light'], [calc, 'scene'], [$('#pay'), 'light'], [$('#projects'), 'light'], [$('#report'), 'light'], [$('#faq'), 'light'], [$('#form'), 'dark'], [$('#contacts'), 'dark']];
+function tone() { let t = 'scene'; for (const [e, v] of TONES) if (e.getBoundingClientRect().top <= 36) t = v; if (top.dataset.tone !== t) top.dataset.tone = t; }
+
+document.addEventListener('click', (e) => {
+  const j = e.target.closest('[data-jump]'); if (j) { e.preventDefault(); jump(j.dataset.jump); }
+  const d = e.target.closest('[data-doc]'); if (d) $(`#${d.dataset.doc}`).showModal();
+  const p = e.target.closest('[data-home]');
+  if (p) { const h = HOMES[p.dataset.home]; setConfig({ area: h.area, floors: h.floors, fac: h.fac, pack: 'full' }); setLift(0); orb.taz = .6; calc.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' }); $('#area').focus({ preventScroll: true }); }
+  if (e.target.closest('.menu a')) menu(false);
+});
+const burger = $('.burger'), menu = (v) => { $('#menu').classList.toggle('is-open', v); top.classList.toggle('is-open', v); burger.setAttribute('aria-expanded', v); };
+burger.addEventListener('click', () => menu(burger.getAttribute('aria-expanded') !== 'true'));
+addEventListener('keydown', (e) => { if (e.key === 'Escape') menu(false); });
+for (const d of $$('dialog')) d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+
+const panel = $('#panel'); let queued = null;
+panel.addEventListener('input', (e) => {
+  const t = e.target, patch = t.id === 'area' ? { area: +t.value } : { [t.name]: t.name === 'floors' ? +t.value : t.value };
+  if (!queued) requestAnimationFrame(() => { const p = queued; queued = null; setConfig(p); });
+  queued = { ...queued, ...patch };
+  if (patch.pack && patch.pack !== 'full') setDusk(0);
+});
+const tabs = $$('[role=tab]');
+const pickTab = (t) => { tabs.forEach((x) => { const y = x === t; x.setAttribute('aria-selected', y); x.tabIndex = y ? 0 : -1; }); $$('.field').forEach((f) => f.classList.toggle('is-on', f.dataset.field === t.dataset.tab)); };
+tabs.forEach((t, i) => { t.tabIndex = i ? -1 : 0; t.addEventListener('click', () => pickTab(t)); t.addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { const n = tabs[(i + d + 3) % 3]; pickTab(n); n.focus(); } }); });
+
+const liftBtn = $('#lift'), duskBtn = $('#dusk');
+function setLift(v) { orb.lift = v; if (v) { orb.keep = orb.tel; orb.tel = .92; } else if (liftBtn.getAttribute('aria-pressed') === 'true') orb.tel = orb.keep; liftBtn.setAttribute('aria-pressed', !!v); liftBtn.textContent = v ? 'Повернути дах' : 'Зняти дах'; wake(); }
+function setDusk(v) { orb.dusk = v; duskBtn.setAttribute('aria-pressed', !!v); duskBtn.textContent = v ? 'Повернути день' : 'Увімкнути вечір'; wake(); }
+liftBtn.addEventListener('click', () => setLift(orb.lift ? 0 : 1));
+duskBtn.addEventListener('click', () => { if (!orb.dusk && cfg.pack !== 'full') setConfig({ pack: 'full' }); setDusk(orb.dusk ? 0 : 1); });
+
+let drag = null;
+const turn = (dx, dy) => { orb.taz = clamp(orb.taz + dx, -.42, 1.5); orb.tel = clamp(orb.tel + dy, .03, orb.lift ? 1.25 : .75); wake(); };
+pad.addEventListener('pointerdown', (e) => { if (e.target.closest('button') || !live) return; drag = [e.clientX, e.clientY]; pad.setPointerCapture(e.pointerId); pad.classList.add('is-drag'); $('#hint').classList.add('is-off'); });
+pad.addEventListener('pointermove', (e) => { if (!drag) return; turn(-(e.clientX - drag[0]) * .0058, e.pointerType === 'mouse' ? (e.clientY - drag[1]) * .004 : 0); drag = [e.clientX, e.clientY]; });
+for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(n, () => { drag = null; pad.classList.remove('is-drag'); });
+pad.addEventListener('keydown', (e) => { const d = { ArrowLeft: [-.14, 0], ArrowRight: [.14, 0], ArrowUp: [0, .09], ArrowDown: [0, -.09] }[e.key]; if (d && e.target === pad) { e.preventDefault(); turn(...d); } });
+$('#watch').addEventListener('click', () => jump('site', .05));
+
+// готові проєкти: ціни рахує та сама модель
+const HOMES = {
+  hut: { name: 'Хатина', area: 72, floors: 1, fac: 'graphite' }, bir: { name: 'Бір', area: 142, floors: 1, fac: 'larch' },
+  tower: { name: 'Вежа', area: 184, floors: 2, fac: 'graphite' }, manor: { name: 'Садиба', area: 240, floors: 1, fac: 'white' },
+};
+$('#projects-list').innerHTML = Object.entries(HOMES).map(([id, h]) => {
+  const e = makeHouse(h).est.pack.full;
+  return `<li><button class="home" type="button" data-home="${id}"><span class="home__pic"><img src="img/scene/h-${id}.jpg" alt="Дім «${h.name}», ${h.area} м², ${FAC[h.fac]}" width="1200" height="750" loading="lazy"></span><span class="home__row"><b>${h.name} ${h.area}</b><i>${uah(e.total)}</i></span><span class="home__meta">${h.area}\u00a0м², ${FLOORS[h.floors]}, ${FAC[h.fac]}. ${weeksText(e.weeks)} до ключів.</span><span class="home__go">Відкрити в калькуляторі</span></button></li>`;
+}).join('');
+
+// форма
+const form = $('#lead'), who = $('#name'), phone = $('#phone'), done = $('#done');
+const digits = () => phone.value.replace(/\D/g, '').replace(/^38(?=0)/, '');
+const mark = (e, ok) => { e.setAttribute('aria-invalid', !ok); $(`#${e.id}-err`).hidden = ok; return ok; };
+const checks = [[who, () => mark(who, who.value.trim().length > 1)], [phone, () => mark(phone, /^0\d{9}$/.test(digits()))]];
+for (const [e, test] of checks) e.addEventListener('input', () => { if (e.getAttribute('aria-invalid') === 'true') test(); });
+form.addEventListener('submit', (e) => {
+  e.preventDefault(); const bad = checks.filter(([, test]) => !test()); if (bad.length) return bad[0][0].focus();
+  form.hidden = true; done.hidden = false; done.focus();
+});
+$('#again').addEventListener('click', () => { form.reset(); form.hidden = false; done.hidden = true; who.focus(); });
+
+// ---------------------------------------------------------------- старт
+buildLine(); fillNumbers(); fillCalc(); tone(); size(); stepStory(0); togglePlan(story.getBoundingClientRect().bottom, innerHeight);
+requestAnimationFrame(frame);
+requestAnimationFrame(() => setTimeout(boot, 30, new URLSearchParams(location.search).get('q')));
