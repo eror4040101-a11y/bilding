@@ -436,7 +436,7 @@ export class World {
     const gl = this.gl, P = this.props; gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
     // бруси: спершу дешевий прохід глибини, тоді меблі, і аж потім важкий шейдер там, де стіну справді видно
     const n = s.T >= 1 && !(s.lift > 0) ? this.house.core : this.box.n, go = () => { if (!lite) gl.enable(gl.CULL_FACE); gl.bindVertexArray(this.box.vao); gl.drawElementsInstanced(gl.TRIANGLES, lite ? this.box.flat : this.box.all, gl.UNSIGNED_SHORT, 0, n); gl.disable(gl.CULL_FACE); }, pre = lite !== true;
-    if (pre) { gl.colorMask(false, false, false, false); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1); this.use(this.house.wing ? 'boxW' : 'boxZ'); go(); gl.disable(gl.POLYGON_OFFSET_FILL); gl.colorMask(true, true, true, true); }
+    if (pre) { gl.colorMask(false, false, false, false); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(this.q.post ? 0 : .35, 4); this.use(this.house.wing ? 'boxW' : 'boxZ'); go(); gl.disable(gl.POLYGON_OFFSET_FILL); gl.colorMask(true, true, true, true); }
     const box = () => { if (pre) gl.depthMask(false); this.use('box'); go(); gl.depthMask(true); };
     if (P.done && s.T > .9) {
       const R = (i, g) => { const v = [0, 1, 2, 3].map((k) => vp[k * 4 + 3] + g * vp[k * 4 + i]), l = Math.hypot(v[0], v[1], v[2]) || 1; return v.map((x) => x / l); };

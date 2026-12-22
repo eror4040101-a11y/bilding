@@ -329,7 +329,7 @@ function volume(k, v, ctx) {
   ctx.q.rooms += rooms.length + (two ? 2 : v.glazed ? 1 : 0);
   // перегородки під скат доводить гіпсокартон: у кладку він не входить і піднімається разом із дахом
   for (const w of walls) if (!w.gable && !(two && !w.f)) {
-    const y0 = w.y + w.n * BH - .01, o = { type: GROWY, g: G.roof, rnd: .5 }, st = .3, th = w.th + .044;
+    const y0 = w.y + w.n * BH, o = { type: GROWY, g: G.roof, rnd: .5 }, st = .3, th = w.th + .042;
     if (w.ax === 'z') { const y1 = under(w.at); k.box(w.at, (y0 + y1) / 2, (w.a + w.b) / 2, th, y1 - y0, w.b - w.a, M.PLASTER, iA + .012, iA + .034, o); continue; }
     const n = Math.round((w.b - w.a) / st), s = (w.b - w.a) / n;
     for (let i = 0; i < n; i++) { const x = w.a + (i + .5) * s, y1 = under(Math.max(0, Math.abs(x) - s / 2)) + .02; if (y1 > y0 + .02) k.box(x, (y0 + y1) / 2, w.at, s, y1 - y0, th, M.PLASTER, iA + .012, iA + .034, o); }

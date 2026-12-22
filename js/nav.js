@@ -166,7 +166,7 @@ export class Nav {
     }
     if (t > 1e8) return null;
     const p = [o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t], grp = id < 0 ? -1 : Math.floor(b[id * 20 + 17] / 8);
-    return { t, p, n: [nx, ny, nz], roof: grp === G.roof && b[id * 20 + 16] === M.ROOF };
+    return { t, p, n: [nx, ny, nz], roof: grp === G.roof && b[id * 20 + 16] === M.ROOF, wall: id >= 0 && b[id * 20 + 16] === M.PLASTER };
   }
   /** Куди стати, щоб опинитися біля місця, в яке влучив промінь. */
   stand(hit) {

@@ -123,7 +123,9 @@ export function makeTour(env) {
     const hit = rayAt(x, y); if (!hit) return;
     if (t.mode === 'orbit' && hit.roof) { t.tpiv = hit.p; t.piv ||= env.fit(t.az, t.el, t.lift, frameBox()).o; t.tzoom = clamp(t.tzoom * 1.7, 1, 6); return; }
     const spot = map().stand(hit); if (!spot) return;
-    ping(spot); go(spot, hit.n[1] > .6 && hit.p[1] < spot.y + .25 ? null : hit.p);
+    // у вузькому коридорі не розвертаємось носом у стіну, а дивимось далі по дорозі
+    const tight = hit.wall && Math.abs(hit.n[1]) < .6 && Math.hypot(hit.p[0] - spot.x, hit.p[2] - spot.z) < 1.1;
+    ping(spot); go(spot, tight || (hit.n[1] > .6 && hit.p[1] < spot.y + .25) ? null : hit.p);
   }
   function zoom(k, x, y) { // k > 0 ближче
     if (t.mode === 'walk') { if (t.path) t.path.free = true; else t.push = clamp(t.push + k * 1.5, -4, 4); return; }
