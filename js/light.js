@@ -17,18 +17,25 @@ const NAMES = Object.keys(SURF);
 function voxels(h) {
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const v of h.vols) { const c = Math.abs(Math.cos(v.yaw)), s = Math.abs(Math.sin(v.yaw)), hx = (v.S * c + v.L * s) / 2, hz = (v.S * s + v.L * c) / 2; x0 = Math.min(x0, v.x - hx); x1 = Math.max(x1, v.x + hx); z0 = Math.min(z0, v.z - hz); z1 = Math.max(z1, v.z + hz); }
   x0 -= .45; x1 += .45; z0 -= .45; z1 += .45; const y0 = .05, y1 = h.height + .15, s = .15, D = [Math.ceil((x1 - x0) / s), Math.ceil((y1 - y0) / s), Math.ceil((z1 - z0) / s)], O = [x0, y0, z0], px = new Uint8Array(D[0] * D[1] * D[2] * 4), pr = new Uint8Array(D[0] * D[1] * D[2]);
-  const put = (i, c, p) => { if (pr[i] > p) return; pr[i] = p; const o = i * 4; px[o] = c[0] * 255; px[o + 1] = c[1] * 255; px[o + 2] = c[2] * 255; px[o + 3] = 255; };
-  const span = (a, b, k) => { let i = Math.floor((a - O[k]) / s + .35), j = Math.ceil((b - O[k]) / s - .35) - 1; if (j < i) i = j = Math.floor(((a + b) / 2 - O[k]) / s); return [Math.max(0, i), Math.min(D[k] - 1, j)]; };
-  const box = (cx, cy, cz, hx, hy, hz, q, c, p) => {
-    const [qx, qy, qz, qw] = q, tilt = Math.abs(qx) + Math.abs(qz) > 1e-4;
-    const R = (x, y, z) => { const tx = 2 * (qy * z - qz * y), ty = 2 * (qz * x - qx * z), tz = 2 * (qx * y - qy * x); return [x + qw * tx + qy * tz - qz * ty, y + qw * ty + qz * tx - qx * tz, z + qw * tz + qx * ty - qy * tx]; }, X = R(hx, 0, 0), Y = R(0, hy, 0), Z = R(0, 0, hz), e = [0, 1, 2].map((k) => Math.abs(X[k]) + Math.abs(Y[k]) + Math.abs(Z[k])), C = [cx, cy, cz], sp = [0, 1, 2].map((k) => (tilt ? [Math.max(0, Math.floor((C[k] - e[k] - O[k]) / s)), Math.min(D[k] - 1, Math.floor((C[k] + e[k] - O[k]) / s))] : span(C[k] - e[k], C[k] + e[k], k)));
-    for (let k = sp[2][0]; k <= sp[2][1]; k++) for (let j = sp[1][0]; j <= sp[1][1]; j++) for (let i = sp[0][0]; i <= sp[0][1]; i++) {
+  const [D0, D1, D2] = D, W = [0, 0, 0, 0, 0, 0];
+  const span = (a, b, k) => { let i = Math.floor((a - O[k]) / s + .35), j = Math.ceil((b - O[k]) / s - .35) - 1; if (j < i) i = j = Math.floor(((a + b) / 2 - O[k]) / s); W[k * 2] = Math.max(0, i); W[k * 2 + 1] = Math.min(D[k] - 1, j); };
+  const box = (cx, cy, cz, hx, hy, hz, qx, qy, qz, qw, c, p) => {
+    const r = c[0] * 255, g = c[1] * 255, b = c[2] * 255, tilt = Math.abs(qx) + Math.abs(qz) > 1e-4;
+    if (!tilt) { const cs = Math.abs(1 - 2 * qy * qy), sn = Math.abs(2 * qy * qw), ex = hx * cs + hz * sn, ez = hx * sn + hz * cs; span(cx - ex, cx + ex, 0); span(cy - hy, cy + hy, 1); span(cz - ez, cz + ez, 2); }
+    else {
+      const R = (x, y, z) => { const tx = 2 * (qy * z - qz * y), ty = 2 * (qz * x - qx * z), tz = 2 * (qx * y - qy * x); return [x + qw * tx + qy * tz - qz * ty, y + qw * ty + qz * tx - qx * tz, z + qw * tz + qx * ty - qy * tx]; }, X = R(hx, 0, 0), Y = R(0, hy, 0), Z = R(0, 0, hz), C = [cx, cy, cz];
+      for (let k = 0; k < 3; k++) { const e = Math.abs(X[k]) + Math.abs(Y[k]) + Math.abs(Z[k]); W[k * 2] = Math.max(0, Math.floor((C[k] - e - O[k]) / s)); W[k * 2 + 1] = Math.min(D[k] - 1, Math.floor((C[k] + e - O[k]) / s)); }
+    }
+    const [i0, i1, j0, j1, k0, k1] = W;
+    for (let k = k0; k <= k1; k++) for (let j = j0; j <= j1; j++) for (let i = i0, n = (k * D1 + j) * D0 + i0; i <= i1; i++, n++) {
+      if (pr[n] > p) continue;
       if (tilt) { const x = O[0] + (i + .5) * s - cx, y = O[1] + (j + .5) * s - cy, z = O[2] + (k + .5) * s - cz, a = -qx, b = -qy, g = -qz, tx = 2 * (b * z - g * y), ty = 2 * (g * x - a * z), tz = 2 * (a * y - b * x); if (Math.abs(x + qw * tx + b * tz - g * ty) > hx + s * .3 || Math.abs(y + qw * ty + g * tx - a * tz) > hy + s * .42 || Math.abs(z + qw * tz + a * ty - b * tx) > hz + s * .3) continue; }
-      put((k * D[1] + j) * D[0] + i, c, p);
+      pr[n] = p; const o = n * 4; px[o] = r; px[o + 1] = g; px[o + 2] = b; px[o + 3] = 255;
     }
   };
-  const b = h.boxes; for (let i = 0; i < h.count; i++) { const o = i * 20, m = b[o + 16], out = b[o + 19]; if (out > 0) continue; const c = m >= 40 ? albedo(NAMES[m - 40]) : ALB[m]; if (!c) continue; const hx = b[o + 4] / 2, hy = b[o + 5] / 2, hz = b[o + 6] / 2; if ((hx < .05) + (hy < .05) + (hz < .05) > 1) continue; box(b[o], b[o + 1], b[o + 2], hx, hy, hz, [b[o + 8], b[o + 9], b[o + 10], b[o + 11]], c, ROUGHIN.has(m) ? 1 : 3); }
-  const p = h.proxy; for (let i = 0; i < p.length; i += 20) { const c = albedo(NAMES[p[i + 16] - 40]), hx = p[i + 4] / 2 - .13, hy = p[i + 5] / 2 - .06, hz = p[i + 6] / 2 - .13; if (hx < .10 || hz < .10 || hy < .12) continue; box(p[i], p[i + 1] - .06, p[i + 2], hx, hy, hz, [p[i + 8], p[i + 9], p[i + 10], p[i + 11]], c, 4); }
+  const hue = {}; // колір поверхні рахуємо раз на матеріал
+  const b = h.boxes; for (let i = 0; i < h.count; i++) { const o = i * 20, m = b[o + 16], out = b[o + 19]; if (out > 0) continue; const c = m >= 40 ? (hue[m] ||= albedo(NAMES[m - 40])) : ALB[m]; if (!c) continue; const hx = b[o + 4] / 2, hy = b[o + 5] / 2, hz = b[o + 6] / 2; if ((hx < .05) + (hy < .05) + (hz < .05) > 1) continue; box(b[o], b[o + 1], b[o + 2], hx, hy, hz, b[o + 8], b[o + 9], b[o + 10], b[o + 11], c, ROUGHIN.has(m) ? 1 : 3); }
+  const p = h.proxy; for (let i = 0; i < p.length; i += 20) { const c = hue[p[i + 16]] ||= albedo(NAMES[p[i + 16] - 40]), hx = p[i + 4] / 2 - .13, hy = p[i + 5] / 2 - .06, hz = p[i + 6] / 2 - .13; if (hx < .10 || hz < .10 || hy < .12) continue; box(p[i], p[i + 1] - .06, p[i + 2], hx, hy, hz, p[i + 8], p[i + 9], p[i + 10], p[i + 11], c, 4); }
   return { D, O, s, px, size: [D[0] * s, D[1] * s, D[2] * s] };
 }
 
@@ -99,6 +106,9 @@ export class RoomLight {
   constructor(world) { this.w = world; this.fade = 0; this.jobs = []; this.key = null; this.on = world.half; const gl = world.gl; if (!this.on) return; this.fb = gl.createFramebuffer(); this.dat = gl.createTexture(); this.vox = gl.createTexture(); this.vol = {}; this.empty3D(); }
   empty3D() { const gl = this.w.gl; this.t0 = gl.createTexture(); gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_3D, this.t0); gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, 1, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); for (const u of [10, 11, 12, 13]) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_3D, this.t0); } }
   tex(n) { const gl = this.w.gl, t = gl.createTexture(); gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_3D, t); gl.texStorage3D(gl.TEXTURE_3D, 1, gl.RGBA16F, n[0], n[2], n[1]); for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_3D, p, v); return t; }
+  /** Дім змінився. Поки тягнуть повзунок, світло не рахуємо: чекаємо, доки зміни вщухнуть. */
+  ask4(h) { if (!this.on) return; if (!this.house) return this.set(h); this.next = h; this.when = performance.now() + 220; this.ready = false; this.fade = 0; this.jobs = []; }
+  wake() { if (this.next && performance.now() > this.when) { const h = this.next; this.next = null; this.set(h); } }
   /** Новий дім: будуємо сітку й ставимо проходи в чергу. */
   set(h) {
     const w = this.w; if (!this.on) return; const gl = this.w.gl, V = voxels(h), s = this.w.q.probe, n = V.size.map((v) => Math.max(4, Math.ceil(v / s))); this.fade = 0; this.ready = false; this.house = h; this.V = V; this.n = n; this.s = s;
@@ -122,13 +132,23 @@ export class RoomLight {
       if (this.y >= n[1]) { this.y = 0; this.jobs.shift(); }
     }
     gl.disable(gl.BLEND); for (const a of [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]) gl.framebufferTextureLayer(gl.FRAMEBUFFER, a, null, 0, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    const done = !this.jobs.length; for (const [u, t] of [[10, done ? this.vol.A[0] : this.t0], [11, done ? this.vol.A[1] : this.t0], [12, done ? this.vol.B[0] : this.t0], [13, done ? this.vol.B[1] : this.t0]]) bind(u, t); bind(15, this.vox); this.ready = done; if (done) this.measure(); return true;
+    const done = !this.jobs.length; for (const [u, t] of [[10, done ? this.vol.A[0] : this.t0], [11, done ? this.vol.A[1] : this.t0], [12, done ? this.vol.B[0] : this.t0], [13, done ? this.vol.B[1] : this.t0]]) bind(u, t); bind(15, this.vox); if (done) this.measure(); return true;
   }
-  /** Середня яскравість кожної кімнати вдень і ввечері: за нею підлаштовується експозиція, як звикає око. */
+  /** Середня яскравість кожної кімнати вдень і ввечері: за нею підлаштовується експозиція, як звикає око.
+      Числа складаються в буфер відеокарти й забираються, коли готові, тож сторінка на них не чекає. */
   measure() {
-    const gl = this.w.gl, V = this.V, n = this.n, px = new Float32Array(4 * 9); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.NONE]);
-    for (const r of this.house.spaces) { r.L = ['A', 'B'].map((k) => { let s = 0, w = 0; for (const [fx, fz] of [[.5, .5], [.3, .3], [.7, .3], [.3, .7], [.7, .7]]) { const x = r.a[0] + (r.b[0] - r.a[0]) * fx, z = r.a[2] + (r.b[2] - r.a[2]) * fz, i = Math.min(n[0] - 3, Math.max(0, Math.floor((x - V.O[0]) / this.s) - 1)), j = Math.min(n[2] - 3, Math.max(0, Math.floor((z - V.O[2]) / this.s) - 1)), l = Math.min(n[1] - 1, Math.max(0, Math.floor((r.a[1] + 1.35 - V.O[1]) / this.s))); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, this.vol[k][0], 0, l); gl.readPixels(i, j, 3, 3, gl.RGBA, gl.FLOAT, px); for (let q = 0; q < 9; q++) { const m = px[q * 4 + 3]; s += (px[q * 4] * .3 + px[q * 4 + 1] * .6 + px[q * 4 + 2] * .1) * m; w += m; } } return w > .5 ? s / w : .1; }); }
-    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, null, 0, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const gl = this.w.gl, V = this.V, n = this.n; let o = 0; const at = []; gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.NONE]);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pbo ||= gl.createBuffer()); gl.bufferData(gl.PIXEL_PACK_BUFFER, this.house.spaces.length * 2 * 5 * 144, gl.STREAM_READ);
+    for (const r of this.house.spaces) for (const k of ['A', 'B']) for (const [fx, fz] of [[.5, .5], [.3, .3], [.7, .3], [.3, .7], [.7, .7]]) { const x = r.a[0] + (r.b[0] - r.a[0]) * fx, z = r.a[2] + (r.b[2] - r.a[2]) * fz, i = Math.min(n[0] - 3, Math.max(0, Math.floor((x - V.O[0]) / this.s) - 1)), j = Math.min(n[2] - 3, Math.max(0, Math.floor((z - V.O[2]) / this.s) - 1)), l = Math.min(n[1] - 1, Math.max(0, Math.floor((r.a[1] + 1.35 - V.O[1]) / this.s))); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, this.vol[k][0], 0, l); gl.readPixels(i, j, 3, 3, gl.RGBA, gl.FLOAT, o); o += 144; }
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, null, 0, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    if (this.ask) gl.deleteSync(this.ask.sync); this.ask = { sync: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), h: this.house, size: o / 4 }; gl.flush();
+  }
+  /** Чи прийшли числа: з цієї миті світло кімнат вважаємо готовим. */
+  read() {
+    const a = this.ask, gl = this.w.gl; if (!a || gl.getSyncParameter(a.sync, gl.SYNC_STATUS) !== gl.SIGNALED) return; gl.deleteSync(a.sync); this.ask = null; if (a.h !== this.house) return;
+    const px = new Float32Array(a.size); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); let o = 0;
+    for (const r of this.house.spaces) r.L = [0, 1].map(() => { let s = 0, w = 0; for (let q = 0; q < 45; q++, o += 4) { const m = px[o + 3]; s += (px[o] * .3 + px[o + 1] * .6 + px[o + 2] * .1) * m; w += m; } return w > .5 ? s / w : .1; });
+    this.ready = true;
   }
 }
 
@@ -145,8 +165,9 @@ export class RoomEnv {
   reset() { this.key = ''; this.ok = false; this.face = 6; this.cur = null; this.now = null; }
   /** Одна грань за кадр. s: стан сцени. */
   step(s) {
-    if (!this.size || !this.w.rooms.ready || s.T < .99) return false; const p = s.cam.pos, r = this.room(p) || (this.now && this.face > 5 ? this.now : this.w.house.spaces.reduce((a, b) => ((b.b[0] - b.a[0]) * (b.b[2] - b.a[2]) > (a.b[0] - a.a[0]) * (a.b[2] - a.a[2]) ? b : a))), night = s.night > .5 ? 1 : 0; if (this.face > 5 && Math.abs(s.night - night) > .02) return false;
+    if (!this.size || !this.w.rich || !this.w.rooms.ready || s.T < .99) return false; const p = s.cam.pos, r = this.room(p) || (this.now && this.face > 5 ? this.now : this.w.house.spaces.reduce((a, b) => ((b.b[0] - b.a[0]) * (b.b[2] - b.a[2]) > (a.b[0] - a.a[0]) * (a.b[2] - a.a[2]) ? b : a))), night = s.night > .5 ? 1 : 0; if (this.face > 5 && Math.abs(s.night - night) > .02) return false;
     const key = this.w.house.spaces.indexOf(r) + '|' + night + '|' + (this.w.props.ready ? 1 : 0); if (this.face > 5) { if (key === this.key) return false; this.key = key; this.face = 0; this.cur = r; }
+    if (!this.w.q.post && (this.odd = !this.odd)) return false; // телефону досить однієї грані за два кадри
     const gl = this.w.gl, t = this.cube[1 - this.i], f = this.face, D = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]][f], U = [[0, -1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0], [0, -1, 0]][f], c = this.cur.c;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + f, t, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.rb); this.w.cubeFace(s, c, D, U, this.size, this.fb);
     if (++this.face > 5) { this.bind(t); gl.generateMipmap(gl.TEXTURE_CUBE_MAP); this.i = 1 - this.i; this.now = this.cur; this.ok = true; } return true;

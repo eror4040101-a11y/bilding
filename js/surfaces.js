@@ -81,6 +81,8 @@ const T = {
 };
 export const SURF = Object.fromEntries(Object.keys(T).map((n, i) => [n, i]));
 export const NMAT = 96, MSTRIDE = 5;
+/** Матеріали, крізь які може бути видно (плетиво, вирізане листя): їх малюємо окремо від суцільних. */
+export const HOLES = new Set(Object.values(T).flatMap(([, , layer, , , , x], i) => (layer === 'art' || x.cut ? [i] : [])));
 
 const lin = (h) => [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2);
 /** Середній колір поверхні: потрібен, щоб світло правильно відбивалося від меблів на стіни. */

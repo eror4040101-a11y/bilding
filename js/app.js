@@ -351,19 +351,20 @@ const parallax = { x: 0, y: 0, tx: 0, ty: 0 };
 let lastDraw = 0;
 
 // темп: коли пристрій не встигає, спершу зменшуємо роздільність, потім беремо простішу сцену
-const pace = { gaps: [], rest: [], skip: 30, vs: 16.7, swap: false };
+const pace = { gaps: [], rest: [], skip: 30, vs: 16.7, swap: false, n: 0, calm: false };
 const FLOOR = { high: .85, mid: .7, low: .55 };
 const pick = (a, k) => a.sort((x, y) => x - y)[Math.floor(a.length * k)];
 function keepPace(gap) {
-  if (!S.live || world.busy()) { pace.skip = 12; pace.gaps = []; return; } // поки готуються моделі, темп не міряємо
+  if (!S.live || world.rooms.jobs.length) { pace.skip = 12; pace.gaps = []; return; } // поки рахується кімнатне світло, темп не міряємо
   if (pace.skip > 0) { pace.skip--; return; }
   const g = pace.gaps; g.push(gap);
-  if (g.length < 40 && !(g.length >= 10 && g.reduce((a, b) => a + b, 0) > 900)) return;
-  const ms = pick(g, .5); pace.gaps = [];
-  if (pace.swap || ms < Math.max(22, pace.vs * 1.35)) return;
+  if (g.length < (pace.n < 3 ? 18 : 40) && !(g.length >= 8 && g.reduce((a, b) => a + b, 0) > 700)) return; // на початку вирішуємо швидше
+  const ms = pick(g, .5); pace.gaps = []; pace.n++;
+  if (ms < Math.max(22, pace.vs * 1.35)) return;
   const q = world.q, least = Math.min(devicePixelRatio || 1, q.dpr) * FLOOR[q.tier], next = TIERS[TIERS.indexOf(q.tier) + 1], tight = view.scale <= least + .01;
-  if (next && ((tight && ms > (q.tier === 'mid' ? 31 : 22)) || ms > 48)) boot(next);
-  else if (!tight) { view.scale = Math.max(least, view.scale * (ms > 28 ? .76 : .87)); size(); }
+  // спершу роздільність, вона міняється миттєво; простішу сцену готуємо, лише якщо цього мало
+  if (!tight) { view.scale = Math.max(least, view.scale * (ms > 42 ? .6 : ms > 28 ? .76 : .87)); size(); }
+  else if (next && !pace.swap && ms > (q.tier === 'mid' ? 26 : 22)) boot(next);
   pace.skip = 14;
 }
 function wake() { active = performance.now(); }
@@ -392,19 +393,23 @@ function frame(now) {
   if (m === 'calc') S.eye = 0;
   mode = m;
   if (!live) { if (dt < .1 && pace.rest.length < 120) pace.rest.push(dt * 1000); drawStill(...(cur || [{ id: 'calc' }, 0])); return; }
-  S.near = tour.on; if (world.busy()) active = now;
+  S.near = tour.on; world.prep(S); if (!S.live) return; if (world.busy()) active = now;
+  // поки все готувалось, темп міг просісти: коли готово, пробуємо повну роздільність іще раз
+  else if (!pace.calm) { pace.calm = true; const full = Math.min(devicePixelRatio || 1, world.q.dpr); if (view.scale < full) { view.scale = full; pace.n = 0; pace.gaps = []; size(); } }
   // коли нічого не рухається, вистачає тридцяти кадрів: лише вітер у кронах
   const idle = now - active > 1800, swap = rest(now);
   if (idle && now - lastDraw < 32 && !fresh && !swap) return;
   if (reduced && idle && !dirty && !fresh && !swap) return;
   // повний кадр дорогий: наступний починаємо, коли відеокарта впоралась із попереднім і трохи відпочила
-  if (view.sharp && !swap) { const ms = world.cost(); if (ms === null || now - lastDraw < Math.max(idle ? 56 : 28, ms * (idle ? 2.4 : 1.7))) { if (m === 'tour') tour.after(now); return; } }
+  const pc = world.q.post, gone = now - lastDraw;
+  if (view.sharp && !swap) { const ms = world.cost(); if (ms === null || gone < (pc ? Math.max(idle ? 56 : 28, ms * (idle ? 2.4 : 1.7)) : Math.max(idle ? 70 : 40, ms * (idle ? 4 : 2)))) { if (m === 'tour') tour.after(now); return; } } // телефон у спокої відпочиває, щоб не грітись
+  if (!pc && !fresh && !swap && gone < 10) return; // екран на 120 Гц: телефону досить шістдесяти кадрів
   const gap = now - lastDraw; lastDraw = now; dirty = false;
   if (idle || fresh || view.sharp || gap > 900) pace.skip = Math.max(pace.skip, 2); else keepPace(gap);
-  S.time = reduced ? 2 : (S.time + dt) % 3600;
+  S.time = reduced ? 2 : (S.time + (pc ? dt : Math.min(.12, gone / 1000))) % 3600; // на телефоні кадрів у спокої менше, але вогонь і крони рухаються з тою самою швидкістю
   const e = 1 - Math.exp(-dt * 3); parallax.x += (parallax.tx - parallax.x) * e; parallax.y += (parallax.ty - parallax.y) * e;
   const c = S.cam; if (m !== 'tour') c.pos = [c.pos[0] + parallax.x * .5, Math.max(.7, c.pos[1] - parallax.y * .22), c.pos[2] - parallax.x * .3];
-  world.render(S); if (view.sharp) world.mark();
+  S.sharp = view.sharp; world.render(S); if (view.sharp) world.mark();
   if (m === 'tour') tour.after(now);
 }
 
@@ -420,22 +425,26 @@ function fail() {
   $('.tools').hidden = true; $('.hint').hidden = true;
   pad.removeAttribute('tabindex'); pad.removeAttribute('role'); pad.removeAttribute('aria-label');
 }
-/** Запускає сцену. Удруге викликається з простішим рівнем: нова готується поруч і плавно заступає стару. */
+/** Запускає сцену. Удруге викликається з простішим рівнем: нова готується поруч, поки стара ще працює, і плавно її заступає. */
 function boot(tier) {
-  const old = world, was = canvas, cv = old ? was.cloneNode() : was; let w;
+  const old = world, was = canvas, cv = old ? was.cloneNode() : was; let w, since = 0;
   const giveUp = () => { if (old) cv.remove(); else fail(); };
   if (old) { pace.swap = true; cv.classList.remove('is-live'); was.after(cv); }
-  try { w = new World(cv, pickQuality(tier)); } catch { giveUp(); return; }
+  try { w = new World(cv, pickQuality(tier)); w.props.set(house.props, house.spaces); } catch { giveUp(); return; }
   cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (cv === canvas) fail(); });
   const wait = () => {
-    try { if (!w.ready()) { setTimeout(wait, 40); return; } } catch (e) { console.warn(e); giveUp(); return; }
+    try {
+      if (!w.ready()) { w.props.step(16); setTimeout(wait, 24); return; }
+      if (w.house !== house) w.setHouse(house);
+      if (old) { since ||= performance.now(); w.prep(S); if (!w.shown && performance.now() - since < 15000) { setTimeout(wait, 16); return; } }
+    } catch (e) { console.warn(e); giveUp(); return; }
     if (pace.rest.length > 12) pace.vs = clamp(pick(pace.rest, .3), 6, 34);
-    world = w; canvas = cv; view.scale = Math.min(devicePixelRatio || 1, w.q.dpr); pace.gaps = []; pace.skip = 30; pace.swap = false;
-    w.setHouse(house); live = true; root.classList.add('has-3d'); size(); wake(); pillShow();
-    // показуємо сцену, коли меблі й світло вже на місці, але не довше шести секунд
-    S.live = false; const t0 = performance.now(), show = () => { if (!w.shown && performance.now() - t0 < 6000) return requestAnimationFrame(show); S.live = true; pace.skip = 30; cv.classList.add('is-live'); };
-    requestAnimationFrame(() => requestAnimationFrame(show));
-    if (old) { setTimeout(() => { was.remove(); old.dispose(); }, 1200); return; }
+    world = w; canvas = cv; view.scale = Math.min(devicePixelRatio || 1, w.q.dpr); pace.gaps = []; pace.skip = 30; pace.swap = false; pace.n = 0; pace.calm = !!old;
+    live = true; root.classList.add('has-3d'); size(); wake(); pillShow();
+    const on = () => { S.live = true; pace.skip = 30; requestAnimationFrame(() => requestAnimationFrame(() => cv.classList.add('is-live'))); };
+    if (old) { on(); setTimeout(() => { was.remove(); old.dispose(); }, 1200); return; }
+    // дім уже можна показати, меблі ще в роботі. Поки людина не гортає, лишаємо картинку: на ній усе вже на місці
+    S.live = false; const t0 = performance.now(), show = () => { if (!w.shown && scrollY < 4 && !tour.on && performance.now() - t0 < 7000) requestAnimationFrame(show); else on(); }; show();
     mode = ''; pad.tabIndex = 0; pad.setAttribute('role', 'application'); pad.setAttribute('aria-label', 'Модель дому. Стрілки обертають її.');
   };
   wait();

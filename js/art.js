@@ -26,7 +26,7 @@ const BOOKS = [
 ];
 
 export function drawArt(size = N) {
-  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'), R = rng(77); g.scale(size / N, size / N);
+  const c = typeof document === 'undefined' ? new OffscreenCanvas(size, size) : document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d', { willReadFrequently: true }), R = rng(77); g.scale(size / N, size / N);
   g.fillStyle = '#cfc8ba'; g.fillRect(0, 0, N, N); g.textAlign = 'center'; g.textBaseline = 'middle';
   const inside = (r, fn) => { g.save(); g.beginPath(); g.rect(...r); g.clip(); g.translate(r[0], r[1]); fn(r[2], r[3]); g.restore(); };
   const grain = (w, h, a = .05, n = 900) => { for (let i = 0; i < n; i++) { g.fillStyle = R() < .5 ? `rgba(0,0,0,${a * R()})` : `rgba(255,255,255,${a * R()})`; g.fillRect(R() * w, R() * h, 1 + R() * 2, 1 + R() * 2); } };

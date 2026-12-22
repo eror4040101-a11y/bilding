@@ -1,7 +1,7 @@
 // Шейдери сцени. Один спільний блок даних кадру (UBO), одна модель освітлення
 // для всіх матеріалів, процедурні текстури без жодного файлу-картинки.
 
-import { SURF, SURF_GLSL, LAYERS } from './surfaces.js';
+import { SURF, SURF_GLSL, LAYERS, NMAT, MSTRIDE } from './surfaces.js';
 import { SPINE_STEP } from './art.js';
 import { giSources } from './light.js';
 
@@ -112,62 +112,97 @@ vec3 lamps(vec3 P,vec3 N,float k){
   }
   return c*NIGHT;
 }
+// світло кімнати, зібране біля точки: a b день, c d вечір; g: наскільки воно вже готове
+struct Gi{vec4 a;vec4 b;vec4 c;vec4 d;float g;};
+#ifdef OUT
+Gi gather(vec3 P,vec3 G,float hx){return Gi(vec4(0.),vec4(0.),vec4(0.),vec4(0.),0.);} // надворі кімнатного світла немає, тому ці програми легкі
+#else
 uniform sampler3D uG0,uG1,uG2,uG3; uniform samplerCube uEnv;
 // освітленість із сітки: a середня яскравість, b переважний напрямок
 vec3 shE(vec4 a,vec4 b,vec3 N){float w=1./max(a.w,.002);vec3 c=a.rgb*w,d=b.rgb*w;float L=max(dot(c,vec3(.3,.6,.1)),1e-4),q=length(d),m=min(q/L,.94),u=.5+.5*dot(d,N)/max(q,1e-5),p=1.+2.*m,A=(1.-m)/(1.+m);return c*(A+(1.-A)*(p+1.)*pow(max(u,1e-3),p));}
 uniform sampler3D uVox;const float LOW=FINE==1?.5:.42;const vec2 RING[8]=vec2[8](vec2(1.,0.),vec2(.7,.7),vec2(0.,1.),vec2(-.7,.7),vec2(-1.,0.),vec2(-.7,-.7),vec2(0.,-1.),vec2(.7,-.7));
+#if FINE
+#define AROUND 8
+#define SPOKE(i) RING[i]
+#else
+#define AROUND 4 // лише діагоналі: у куті двох стін вільна саме одна з них
+#define SPOKE(i) RING[i*2+1]
+#endif
 float wallAt(vec3 p){return textureLod(uVox,(p-uGo.xyz)/(.15*vec3(textureSize(uVox,0))),0.).a;} // згладжено між клітинками, щоб не було сходинок
-void gi(vec3 P,vec3 G,vec3 N,out vec3 D,out vec3 E){
-  vec3 q=((P+G*uGo.w-uGo.xyz)*uGs.xyz).xzy;bool dy=NIGHT<.999,nt=NIGHT>.001;vec4 a=vec4(0.),b=a,c=a,d=a;
-  if(dy){a=textureLod(uG0,q,0.);b=textureLod(uG1,q,0.);}
-  if(nt){c=textureLod(uG2,q,0.);d=textureLod(uG3,q,0.);}
-  float w=nt?c.w:a.w;
+Gi gather(vec3 P,vec3 G,float hx){
+  Gi L=Gi(vec4(0.),vec4(0.),vec4(0.),vec4(0.),hx>.002?uGs.w:0.);if(L.g<.001) return L;
+  vec3 q=((P+G*uGo.w-uGo.xyz)*uGs.xyz).xzy;bool dy=NIGHT<.999,nt=NIGHT>.001;
+  if(dy){L.a=textureLod(uG0,q,0.);L.b=textureLod(uG1,q,0.);}
+  if(nt){L.c=textureLod(uG2,q,0.);L.d=textureLod(uG3,q,0.);}
+  float w=nt?L.c.w:L.a.w;
   if(w<LOW){ // у кутках і біля плінтуса найближчі проби сидять у стіні: збираємо світло навколо, але не крізь стіну
     bool fl=abs(G.y)>.7;float k=(1.-smoothstep(.15,LOW,w))*.5,R=uGo.w*1.6;vec3 t=fl?vec3(1.,0.,0.):normalize(vec3(-G.z,0.,G.x)),u=fl?vec3(0.,0.,1.):vec3(0.,1.,0.),s=P+G*uGo.w*.6,o=P+G*uGo.w*1.9;
-    for(int i=0;i<9;i++){vec3 e=i<8?o+(t*RING[i].x+u*RING[i].y)*R:o+G*uGo.w*2.2,r=((e-uGo.xyz)*uGs.xyz).xzy;float q1=max(wallAt(mix(s,e,.4)),wallAt(mix(s,e,.75)));if(FINE==1) q1=max(q1,wallAt(mix(s,e,.58)));float m=k*mix(1.,.02,smoothstep(.25,.75,q1));
-      if(dy){a+=m*textureLod(uG0,r,0.);b+=m*textureLod(uG1,r,0.);}
-      if(nt){c+=m*textureLod(uG2,r,0.);d+=m*textureLod(uG3,r,0.);}}
+    for(int i=0;i<=AROUND;i++){vec3 e=i<AROUND?o+(t*SPOKE(i).x+u*SPOKE(i).y)*R:o+G*uGo.w*2.2,r=((e-uGo.xyz)*uGs.xyz).xzy;float q1=max(wallAt(mix(s,e,.4)),wallAt(mix(s,e,.75)));if(FINE==1) q1=max(q1,wallAt(mix(s,e,.58)));float m=k*mix(1.,.02,smoothstep(.25,.75,q1));
+      if(dy){L.a+=m*textureLod(uG0,r,0.);L.b+=m*textureLod(uG1,r,0.);}
+      if(nt){L.c+=m*textureLod(uG2,r,0.);L.d+=m*textureLod(uG3,r,0.);}}
+    if(FINE==0&&(nt?L.c.w:L.a.w)<.006) L.g=0.; // світла поруч не знайшли: краще запасне, ніж чорна пляма
   }
-  D=dy?shE(a,b,N):vec3(0.);E=nt?shE(c,d,N):vec3(0.);
+  return L;
 }
-// непряме світло: знадвору від неба, усередині кімнатне. G: справжня нормаль, N: з рельєфом
-vec3 ambient(vec3 P,vec3 G,vec3 N,vec4 h,float ao){
-  float k=h.x*uAnim.w,g=h.x>.002?uGs.w:0.;
+// світло з другого боку тканини чи листка. На ПК так само ретельно, на телефоні одним зчитуванням
+Gi behind(vec3 P,vec3 G,Gi L,float hx){
+#if FINE
+  return gather(P,G,hx);
+#else
+  if(L.g<.001) return L;vec3 q=((P+G*uGo.w-uGo.xyz)*uGs.xyz).xzy;Gi M=L;
+  if(NIGHT<.999){M.a=textureLod(uG0,q,0.);M.b=textureLod(uG1,q,0.);if(M.a.w<.2){M.a=L.a;M.b=L.b;}}
+  if(NIGHT>.001){M.c=textureLod(uG2,q,0.);M.d=textureLod(uG3,q,0.);if(M.c.w<.2){M.c=L.c;M.d=L.d;}}
+  return M;
+#endif
+}
+void toward(Gi L,vec3 N,out vec3 D,out vec3 E){D=NIGHT<.999?shE(L.a,L.b,N):vec3(0.);E=NIGHT>.001?shE(L.c,L.d,N):vec3(0.);}
+#endif
+// непряме світло з боку N: знадвору від неба, усередині кімнатне. full: разом із лампами запасного освітлення
+vec3 ambient(Gi L,vec3 P,vec3 N,vec4 h,float ao,bool full){
+  float k=h.x*uAnim.w;
   vec3 amb=mix(uGnd.rgb,uAmb.rgb,N.y*.5+.5);
   amb+=uGlow.rgb*.12*max(dot(N,normalize(vec3(uSun.x,.12,uSun.z))),0.);
   vec3 old=vec3(0.);
-  if(g<.999){
+  if(L.g<.999){
     float eye=uGnd.w*(1.-NIGHT),day=mix(exp(-max(h.y,0.)*.17),1.,eye*.72); // eye: ми всередині, очі звикли
     vec3 ain=(uAmb.rgb*(.8*day+.13)+uSunC.rgb*(.045+.05*eye)*day)*vec3(1.06,1.,.93)*(.74+.26*N.y);
     float cor=(1.-(.34-.16*uGnd.w)*exp(-max(h.z,0.)*3.2))*(1.-.2*exp(-max(h.w,0.)*2.2));
-    old=mix(amb,ain,k)*ao*mix(1.,cor,k)+lamps(P,N,h.x)*mix(1.,cor*ao,h.x);
-    if(g<.001) return old;
+    old=mix(amb,ain,k)*ao*mix(1.,cor,k);if(full) old+=lamps(P,N,h.x)*mix(1.,cor*ao,h.x);
   }
-  vec3 D,E;gi(P,G,N,D,E);
+#ifdef OUT
+  return old;
+#else
+  if(L.g<.001) return old;
+  vec3 D,E;toward(L,N,D,E);
   vec3 nw=mix(amb,D,k)*(1.-NIGHT)+mix(amb,E*mix(1.5,1.,uGnd.w),h.x)*NIGHT;
-  return mix(old,nw*ao,g);
+  return mix(old,nw*ao,L.g);
+#endif
 }
+#ifndef OUT
 // відбиття кімнати: куб, знятий із її центра, з поправкою на стіни
-vec3 envAt(vec3 P,vec3 R,vec3 G,float rough){
+vec3 envAt(Gi L,vec3 P,vec3 R,float rough){
   if(uE0.w>.5&&all(greaterThan(P,uE0.xyz-.04))&&all(lessThan(P,uE1.xyz+.04))){
     vec3 s=vec3(R.x<0.?-1.:1.,R.y<0.?-1.:1.,R.z<0.?-1.:1.),r=s*max(abs(R),1e-4),a=(uE1.xyz-P)/r,b=(uE0.xyz-P)/r,c=max(a,b);float t=max(min(min(c.x,c.y),c.z),0.);
     return textureLod(uEnv,P+R*t-uEc.xyz,sqrt(rough)*uE1.w).rgb;
   }
-  vec3 D,E;gi(P,G,R,D,E);return (D*(1.-NIGHT)+E*NIGHT)*uGs.w;
+  vec3 D,E;toward(L,R,D,E);return (D*(1.-NIGHT)+E*NIGHT)*uGs.w;
 }
+#endif
 vec2 envB(float r,float nv){vec4 q=r*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04);float a=min(q.x*q.x,exp2(-9.28*nv))*q.x+q.y;return vec2(-1.04,1.04)*a+q.zw;}
 float ggx(float nh,float r){float a=r*r;a*=a;float d=nh*nh*(a-1.)+1.;return a/(3.1416*d*d);}
-vec3 lit(vec3 alb,vec3 P,vec3 N,vec3 V,float rough,float f0,float ao,float refl){
-  vec4 h=inHouse(P+N*.09);
+vec3 lit(Gi L,vec4 h,vec3 alb,vec3 P,vec3 N,vec3 V,float rough,float f0,float ao,float refl){
   float k=h.x*uAnim.w,nl=dot(N,uSun.xyz),sh=nl>0.?shadow(P,N,nl):0.; // під дахом небо не світить; лампи світять і тоді, коли дах знято
-  vec3 c=alb*(uSunC.rgb*max(nl,0.)*sh+ambient(P,N,N,h,ao));
+  vec3 c=alb*(uSunC.rgb*max(nl,0.)*sh+ambient(L,P,N,h,ao,true));
   float nv=max(dot(N,V),.03),F=f0+(1.-f0)*pow(1.-nv,5.);
   if(nl>0.){
     vec3 H=normalize(uSun.xyz+V);float nh=max(dot(N,H),0.),a2=rough*rough;a2*=a2;float dn=nh*nh*(a2-1.)+1.;
     c+=uSunC.rgb*sh*nl*min(a2/(3.1416*dn*dn)*.3,6.)*F;
   }
   if(refl>.01){vec3 R=reflect(-V,N);if(k<.99) c+=skyCol(R)*F*refl*(1.-k)*ao;
-    if(h.x>.01&&uGs.w>.01){vec2 b=envB(rough,nv);c+=envAt(P,R,N,rough)*(f0*b.x+b.y)*h.x*ao*uGs.w;}}
+#ifndef OUT
+    if(h.x>.01&&uGs.w>.01){vec2 b=envB(rough,nv);c+=envAt(L,P,R,rough)*(f0*b.x+b.y)*h.x*ao*uGs.w;}
+#endif
+  }
   return c;
 }
 float rectD(vec4 r,vec2 p){vec2 q=abs(p-r.xy)-r.zw;return length(max(q,0.))+min(max(q.x,q.y),0.);}
@@ -175,24 +210,24 @@ float rectD(vec4 r,vec2 p){vec2 q=abs(p-r.xy)-r.zw;return length(max(q,0.))+min(
 
 const LITS = `
 // меблі й оздоблення: чесне блікування, ворс, просвічування
-vec3 litS(Sf s,vec3 P,vec3 G,vec3 V,float ao){
-  vec4 h=inHouse(P+G*.03);vec3 N=s.n;float k=h.x,gl=dot(G,uSun.xyz),nl=dot(N,uSun.xyz),nv=clamp(max(dot(N,V),dot(G,V)*.65),.02,1.),oc=ao*s.cav;
+vec3 litS(Gi L,vec4 h,Sf s,vec3 P,vec3 G,vec3 V,float ao){
+  vec3 N=s.n;float k=h.x,gl=dot(G,uSun.xyz),nl=dot(N,uSun.xyz),nv=clamp(max(dot(N,V),dot(G,V)*.65),.02,1.),oc=ao*s.cav;
   float sh=(gl>0.||s.trans>0.)?shadow(P,gl>0.?G:-G,abs(gl)):0.;
   // дрібні деталі не темніють повністю: світло обходить їх відбиттям
   vec3 ocl=mix(vec3(oc),vec3(1.),s.a*(1.-oc)*.45);
-  vec3 E=ambient(P,G,N,h,1.)*ocl;sh*=mix(1.,.62,h.x*uGnd.w);vec3 dif=uSunC.rgb*sh*sat(nl)*step(0.,gl)+E;
+  vec3 E=ambient(L,P,N,h,1.,true)*ocl;sh*=mix(1.,.62,h.x*uGnd.w);vec3 dif=uSunC.rgb*sh*sat(nl)*step(0.,gl)+E;
   vec3 c=s.a*(1.-s.metal)*dif;
-  if(s.trans>0.){vec3 B=ambient(P,-G,-N,h,1.);c+=s.a*s.trans*(uSunC.rgb*sh*sat(-nl*.75+.15)*step(gl,0.)*.9+B*.45*ao);}
+  if(s.trans>0.){vec3 B=ambient(behind(P,-G,L,h.x),P,-N,h,1.,FINE==1);c+=s.a*s.trans*(uSunC.rgb*sh*sat(-nl*.75+.15)*step(gl,0.)*.9+B*.45*ao);}
   if(s.sheen>0.) c+=s.sheen*mix(s.a,vec3(1.),.25)*pow(1.-nv,3.5)*(E*.9+uSunC.rgb*sh*sat(nl)*.35);
   vec3 F0=mix(vec3(s.f0),s.a,s.metal),R=reflect(-V,N);float r=s.rough,so=clamp(pow(nv+oc,exp2(-14.*r-1.))-1.+oc,0.,1.);
   if(dot(R,G)<0.) R=normalize(R-2.*dot(R,G)*G*.9);
   float rim=mix(1.,smoothstep(0.,.16,dot(G,V)),smoothstep(.2,.42,r));vec2 b=envB(r,nv);vec3 sp=(F0*b.x+b.y)*rim,env=vec3(0.);
-  if(k<.99) env+=mix(skyCol(R),ambient(P,G,R,h,1.),smoothstep(.35,.9,r))*(1.-k);
-  if(k>.01) env+=(uGs.w>.01?envAt(P,R,G,r):E*.8)*k;
+  if(k<.99) env+=mix(skyCol(R),ambient(L,P,R,h,1.,FINE==1),smoothstep(.35,.9,r))*(1.-k);
+  if(k>.01) env+=(uGs.w>.01?envAt(L,P,R,r):E*.8)*k;
   c+=env*sp*so;
   if(gl>0.&&nl>0.&&sh>0.){vec3 H=normalize(uSun.xyz+V);float nh=sat(dot(N,H)),vh=sat(dot(V,H));vec3 F=F0+(1.-F0)*pow(1.-vh,5.);c+=uSunC.rgb*sh*nl*F*min(ggx(nh,max(r,.09))*.25/max(nl*nv+.05,.1),18.);}
 #if HQ
-  if(NIGHT>.01&&k>.01) for(int i=0;i<8;i++){ // відблиски ламп
+  if(NIGHT>.01&&k>.01&&(FINE==1||r<.72)) for(int i=0;i<8;i++){ // відблиски ламп
     if(uLp[i].w<=0.) continue;vec3 d=uLp[i].xyz-P;float d2=dot(d,d);if(d2>30.) continue;vec3 l=d*inversesqrt(d2),H=normalize(l+V);float n2=dot(N,l);if(n2<=0.||dot(G,l)<=0.) continue;
     float rr=clamp(r+.05/sqrt(d2+.05),.12,1.);c+=uLc[i].rgb*uLp[i].w*(F0+(1.-F0)*pow(1.-sat(dot(V,H)),5.))*min(ggx(sat(dot(N,H)),rr)*.25/max(n2*nv+.05,.1),6.)*n2/(d2*.8+.5)*NIGHT*k*oc*rim;}
 #endif
@@ -233,9 +268,6 @@ void main(){
 #else
   float bev=bc<.5?.007:bc<1.5?.045:bc<2.5?.11:9.;
   if(i4.x<1.5||abs(i4.x-12.)<.5||(abs(i4.x-13.)<.5&&s.y<.052&&s.z>2.)) bev=0.; // на штукатурці й підлозі фаска малювала б шви
-#ifdef BALL
-  bev=0.;bc=0.;
-#endif
   if(bc<.5) bev*=1.-smoothstep(9.,19.,distance(uCam.xyz,i0.xyz));
 #endif
   bev=min(bev,mn*(bc>2.5?.29:.46));
@@ -261,19 +293,19 @@ const BOX_FS = `
 in vec3 vW; in vec3 vN; in vec3 vL; in vec3 vNl; flat in vec3 vS; flat in vec3 vM;
 out vec4 o;
 void main(){
-  vec3 N=normalize(vN),V=normalize(uCam.xyz-vW),an=abs(vNl);
+  vec3 N=normalize(vN),V=normalize(uCam.xyz-vW),an=abs(vNl),c;
   int m=int(vM.x+.5);float r=vM.y;
   if(${WINGCUT('m')}) discard;
   vec2 uv,hs;
   if(an.x>an.y&&an.x>an.z){uv=vL.zy;hs=vS.zy*.5;}else if(an.y>an.z){uv=vL.xz;hs=vS.xz*.5;}else{uv=vL.xy;hs=vS.xy*.5;}
   vec2 g=hs.x>=hs.y?uv:uv.yx;
   vec2 ed=hs-abs(uv);float e1=min(ed.x,ed.y),fw=fwidth(e1)+1e-4;
-  vec4 nA=texture(uNoise,uv*.42+r*vec2(3.7,9.1)),nC=texture(uNoise,uv*2.3+r*vec2(7.7,1.3));
-  float far=smoothstep(.22,.8,fw/min(hs.x,hs.y));r=mix(r,.5,far);
-  float grain=texture(uNoise,vec2(g.x*.11,g.y*1.35)+vM.y*vec2(17.3,5.9)).b;grain=mix(grain,.5,far);
-  vec3 a=vec3(.5);float rough=.85,f0=.03,refl=0.,em=0.;
-  float seam=mix(smoothstep(0.,.011+fw,e1),.8,far);
-  if(m>=40||m==12||m==13||m==14){ // оздоблення з таблиці матеріалів
+#ifdef LITE
+  vec4 h=inHouse(vW+N*.09);Gi L=gather(vW,N,h.x);{
+#else
+  bool fin=m>=40||m==12||m==13||m==14;
+  vec4 h=inHouse(vW+N*(fin?.03:.09));Gi L=gather(vW,N,h.x);
+  if(fin){ // оздоблення з таблиці матеріалів
     int id=m-40;vec2 q,dx,dy;float se=1.;vec3 tint=vec3(1.);
     vec2 wp=an.y>.5?vW.xz:an.x>.5?vW.zy:vW.xy;
     if(m==13||m==14){ // дуб: підлога дошками, стеля рейками, решта цілим полотном
@@ -287,8 +319,14 @@ void main(){
     }else if(m==12){id=${SURF.plaster};q=wp;dx=dFdx(q);dy=dFdy(q);}
     else{bool wall=id==${SURF.zellige}||id==${SURF.zelligeG}||id==${SURF.tileF}||id==${SURF.marble};q=wall?wp:vec2(g.y,g.x)+vM.y*vec2(7.3,11.1);dx=dFdx(q);dy=dFdy(q);}
     Sf s=surf(id,q,dx,dy,vW,N,V,tint,0.);s.a*=mix(.50,1.,se);s.cav*=mix(.6,1.,se);
-    o=vec4(tone(applyFog(litS(s,vW,N,V,m==14||N.y<-.3?.86:1.),vW)),1.);return;
-  }
+    c=litS(L,h,s,vW,N,V,m==14||N.y<-.3?.86:1.);
+  }else{
+#endif
+  vec4 nA=texture(uNoise,uv*.42+r*vec2(3.7,9.1)),nC=texture(uNoise,uv*2.3+r*vec2(7.7,1.3));
+  float far=smoothstep(.22,.8,fw/min(hs.x,hs.y));r=mix(r,.5,far);
+  float grain=texture(uNoise,vec2(g.x*.11,g.y*1.35)+vM.y*vec2(17.3,5.9)).b;grain=mix(grain,.5,far);
+  vec3 a=vec3(.5);float rough=.85,f0=.03,refl=0.,em=0.;
+  float seam=mix(smoothstep(0.,.011+fw,e1),.8,far);
   // дошки знадвору: той самий чіткий малюнок волокон
   vec4 wd=vec4(.5,.5,1.,.4);bool board=m==4||m==5||m==21||m==31||m==32;
   if(board){vec2 a=vec2(g.y,g.x),b=dFdx(a),d=dFdy(a),k=vec2(2.78,.694);wd=textureGrad(uDet,vec3((a+vM.y*vec2(7.3,11.1))*k,${LAYERS.indexOf('oak')}.),b*k,d*k);if(wd.x+wd.y<.05) wd=vec4(.5,.5,1.,.4);grain=mix(sat(wd.w*1.25),.5,far*.6);N=bump(N,vW,b,d,(wd.xy*2.-1.)*.8*(1.-far));}
@@ -317,6 +355,8 @@ void main(){
   else if(m==9){a=C3(.76,.78,.80);float st=smoothstep(.46,.5,abs(fract(vL.z*.5)-.5));a*=1.-.12*st;rough=.6;}
   else if(m==10){a=C3(.42,.26,.18)*(.8+.4*nC.g);rough=.55;f0=.1;}
   else if(m==11){a=C3(.13,.135,.14);rough=.38;f0=.05;refl=.5;}
+#ifdef LITE
+  else if(m>=40){int q=(m-40)*${MSTRIDE};a=mix(uM[q].rgb,uM[q+1].rgb,.4);rough=uM[q+2].x;} // поки повна програма компілюється, досить середнього кольору
   else if(m==12){a=C3(.90,.885,.86)*(.985+.03*nA.r);}
   else if(m==13){ // дуб: підлога й меблі
     bool fl=vS.y<.052&&vS.z>2.;
@@ -332,6 +372,7 @@ void main(){
     seam=smoothstep(.001,.006+fwidth(x),d);grain=texture(uNoise,vec2(vL.z*.1,x*1.3)+id*7.).b;
     a=mix(C3(.63,.455,.305),C3(.475,.33,.21),grain*.6+id*.4)*mix(.5,1.,seam);rough=.65;
   }
+#endif
   else if(m==15){a=mix(C3(.62,.60,.56),C3(.52,.50,.47),nC.r)*(.9+.2*nC.g);rough=1.;}
   else if(m==16){a=C3(.17,.18,.185)*(.95+.1*nA.r);rough=.5;f0=.04;}
   else if(m==17){a=mix(C3(.52,.51,.49),C3(.34,.335,.33),nA.r)*(.92+.16*nC.r);rough=.35;f0=.05;refl=.2;}
@@ -358,9 +399,10 @@ void main(){
   if(m!=19&&m!=18) ao=mix(.5,1.,smoothstep(-.1,1.,vW.y+max(N.y,0.)*2.));
   // підшиття даху й ніші отримують менше неба
   if(N.y<-.3) ao*=.62;
-  vec3 c=lit(a,vW,N,V,rough,f0,ao,refl);
+  c=lit(L,h,a,vW,N,V,rough,f0,ao,refl);
   if(em>0.) c=m==26?c+vec3(1.,.36,.08)*max(em,0.)*(.25+NIGHT):mix(c,vec3(1.,.66,.36)*2.5*(.45+.55*max(dot(N,V),0.)),NIGHT*.96);
   if(m==19) c+=a*.35*(uSunC.r*.25+.05);
+  }
   o=vec4(tone(applyFog(c,vW)),1.);
 }`;
 
@@ -369,17 +411,23 @@ void main(){
 const MESH_VS = `
 layout(location=0) in vec3 aP; layout(location=1) in vec4 aN; layout(location=2) in vec2 aU; layout(location=3) in vec4 aC; layout(location=4) in vec4 aM;
 layout(location=5) in vec4 i0; layout(location=6) in vec4 i1; layout(location=7) in vec4 i2; layout(location=8) in vec4 i3; layout(location=9) in vec4 i4;
-#ifndef SHADOW
-out vec3 vW; centroid out vec3 vN; out vec2 vU; centroid out vec4 vC; flat out vec3 vI;
+#if defined(DEPTH)
+layout(std140) uniform Mats{vec4 uM[${NMAT * MSTRIDE}];}; invariant gl_Position;
+#elif !defined(SHADOW)
+out vec3 vW; centroid out vec3 vN; out vec2 vU; centroid out vec4 vC; flat out vec3 vI; invariant gl_Position;
 #endif
 void main(){ float gr=mod(i3.y,8.); // i0: місце й початок монтажу, i1: масштаб і кінець, i2: поворот, i3: висота падіння, група, картинка, випадкове, i4: відтінок
   float k=clamp((T_-i0.w)/max(i1.w-i0.w,1e-4),0.,1.);if(uMisc.x>.5) k=step(.999,k);
   float e=1.-pow(1.-k,3.),sc=smoothstep(0.,.3,k),vis=step(1e-4,k);
   vec3 p=qr(i2,aP*i1.xyz)*sc+i0.xyz;p.y+=i3.x*(1.-e);
   if(gr>1.5&&gr<2.5){float l=uAnim.y;p.y+=l*l*6.5+l*.5;vis*=step(l,.97)*(1.-step(.9,l));}
+  if(uUp.w>0.){float g=smoothstep(0.,.4,(1.-uUp.w)*1.4-fract(i3.w*7.3));p=mix(i0.xyz,p,g);vis*=step(.01,g);} // меблі щойно приготувались: кожна річ виростає на своєму місці
   if(vis<.001){gl_Position=vec4(2.,2.,2.,1.);return;}
-#ifdef SHADOW
+#if defined(SHADOW)
   gl_Position=uSVP*vec4(p,1.);gl_Position.xyz=gl_Position.xyz*2.-1.;
+#elif defined(DEPTH)
+  int id=int(aM.x+.5)*${MSTRIDE};bool holes=uM[id].w<-.5||(int(uM[id+4].w*.001)&2)==2; // листя й плетиво з прорізами малює лише основний прохід
+  gl_Position=uVP*vec4(p,1.);if(holes) gl_Position=vec4(2.,2.,2.,1.);
 #else
   vW=p;vN=qr(i2,aN.xyz/i1.xyz);vU=aU;if(aM.x>${(SURF.cover - .5).toFixed(1)}&&aM.x<${(SURF.cover + .5).toFixed(1)}) vU.x+=i3.z*${SPINE_STEP};
   vC=vec4(aC.rgb*2.*i4.rgb,aC.a);vI=vec3(aM.x,i3.w,step(7.5,i3.y));
@@ -396,8 +444,8 @@ void main(){
     float a=texture(uNoise,vec2(x*.28+s,y*.42-t*.42)).r,b=texture(uNoise,vec2(x*.62+s*2.,y*1.05-t*.95)).r,w=1.-pow(abs(x+(a-.5)*.9*y),1.6)*(1.1+y*2.2);
     float f=smoothstep(.0,.42,(a*.7+b*.5)*w-y*.62+.06)*smoothstep(0.,.05,y)*smoothstep(1.,.75,y),core=f*f*(1.-y*.7);
     vec3 c=mix(vec3(1.,.16,.02),vec3(1.,.62,.20),core)*f*1.5+vec3(1.,.86,.55)*core*core*.8;c*=smoothstep(.02,.4,abs(dot(G,V)));o=vec4(tone(c*(.42+.6*NIGHT)),0.);return;}
-  if(dot(G,V)<0.) G=-G;float nv=max(dot(G,V),0.),F=.045+.955*pow(1.-nv,5.);vec3 R=reflect(-V,G);vec4 h=inHouse(vW);
-  vec3 e=mix(skyCol(R),uGs.w>.01?envAt(vW,R,G,.03):ambient(vW,G,R,h,1.),h.x),H=normalize(uSun.xyz+V);e+=uSunC.rgb*pow(max(dot(G,H),0.),600.)*8.*shadow(vW,G,1.)/max(F,.05);
+  if(dot(G,V)<0.) G=-G;float nv=max(dot(G,V),0.),F=.045+.955*pow(1.-nv,5.);vec3 R=reflect(-V,G);vec4 h=inHouse(vW);Gi L=gather(vW,G,h.x);
+  vec3 e=mix(skyCol(R),uGs.w>.01?envAt(L,vW,R,.03):ambient(L,vW,R,h,1.,false),h.x),H=normalize(uSun.xyz+V);e+=uSunC.rgb*pow(max(dot(G,H),0.),600.)*8.*shadow(vW,G,1.)/max(F,.05);
   vec3 c=tone(e);o=vec4(c*F,min(F*.92+.018+.20*pow(1.-nv,2.5),1.));
 #else
   int id=int(vI.x+.5);
@@ -406,7 +454,7 @@ void main(){
   float al=s.al;if(al<.999){al=sat((al-.5)/max(fwidth(al),.08)+.5);if(al<.35) discard;}
   if(dot(s.n,V)<0.&&s.trans<=0.) s.n=normalize(s.n-V*dot(s.n,V)*1.05);
   if(dot(G,V)<0.&&(s.trans>0.||s.al<.999)) G=-G;
-  vec3 c=litS(s,vW,G,V,sat(vC.a));
+  vec4 h=inHouse(vW+G*.03);vec3 c=litS(gather(vW,G,h.x),h,s,vW,G,V,sat(vC.a));
   if(s.emit>0.){
     float on=max(NIGHT,vI.z*.85);
     if(id==${SURF.shade}) c+=s.a*vec3(1.,.70,.40)*s.emit*on*(.45+.75*exp(-sq2((vU.y-.42)*2.1)));
@@ -420,11 +468,11 @@ void main(){
 // контактна тінь: м'яка пляма під моделлю, множиться на підлогу
 const DECAL_VS = `
 layout(location=0) in vec2 aQ;
-layout(location=5) in vec4 i0; layout(location=6) in vec4 i1; layout(location=7) in vec4 i2; layout(location=8) in vec4 i3; layout(location=9) in vec4 i4;
-uniform vec4 uR,uTile; out vec2 vU; out float vK;
+layout(location=5) in vec4 i0; layout(location=6) in vec4 i1; layout(location=7) in vec4 i2; layout(location=8) in vec4 i3; layout(location=9) in vec4 i4; layout(location=10) in vec4 uR; layout(location=11) in vec4 uTile;
+out vec2 vU; out float vK;
 void main(){
   float k=clamp((T_-i0.w)/max(i1.w-i0.w,1e-4),0.,1.);vK=k*k*i4.w;vU=uTile.xy+aQ*uTile.zw;
-  float gr=mod(i3.y,8.);if(gr>1.5&&gr<2.5) vK*=1.-uAnim.y;
+  float gr=mod(i3.y,8.);if(gr>1.5&&gr<2.5) vK*=1.-uAnim.y;vK*=1.-uUp.w;
   vec3 p=qr(i2,vec3(uR.x+aQ.x*uR.z,0.,uR.y+aQ.y*uR.w)*i1.xyz)+i0.xyz;p.y+=.0025;
   gl_Position=vK<.01?vec4(2.,2.,2.,1.):uVP*vec4(p,1.);
 }`;
@@ -432,20 +480,10 @@ const DECAL_FS = `
 in vec2 vU; in float vK; out vec4 o; uniform sampler2D uDec;
 void main(){float a=texture(uDec,vU).r*vK;o=vec4(vec3(1.-.80*pow(a,1.15)),1.);}`;
 
-// ------------------------------------------------------------------ плафони й вази
-// Куб лише обмежує форму: сам еліпсоїд рахується променем для кожного пікселя.
-const BALL_FS = `
-in vec3 vW; in vec3 vN; in vec3 vL; in vec3 vNl; flat in vec3 vS; flat in vec3 vM; out vec4 o;
-void main(){
-  vec3 V=normalize(uCam.xyz-vW),h=vS*.5,ro=vL/h,rd=-V/h;
-  float A=dot(rd,rd),B=dot(ro,rd),D=B*B-A*(dot(ro,ro)-1.),cov=sat(D/max(fwidth(D),1e-6)+.5);
-  if(cov<.06) discard;
-  float t=(-B-sqrt(max(D,0.)))/A;vec3 N=normalize((ro+rd*t)/h),P=vW-V*t;
-  bool lamp=int(vM.x+.5)==18;
-  vec3 c=lit(lamp?C3(.95,.88,.76):C3(.93,.925,.91),P,N,V,.4,.04,1.,.1);
-  if(lamp) c=mix(c,vec3(1.,.68,.38)*(.9+1.9*max(dot(N,V),0.)),NIGHT*.96);
-  o=vec4(tone(applyFog(c,P)),cov);
-}`;
+// коробка кімнати для запитання «чи тебе видно»
+const CELL_VS = `
+uniform vec3 uA,uB;
+void main(){int f=gl_VertexID/6,v=gl_VertexID%6,a=f%3;float s=f>2?1.:0.;vec2 q=v==0||v==3?vec2(0.):v==1?vec2(1.,0.):v==2||v==4?vec2(1.):vec2(0.,1.);vec3 p=a==0?vec3(s,q):a==1?vec3(q.x,s,q.y):vec3(q,s);gl_Position=uVP*vec4(mix(uA,uB,p),1.);}`;
 
 // ------------------------------------------------------------------ скло
 
@@ -543,7 +581,7 @@ void main(){
   float ao=1.,b=smoothstep(.17,.42,T_);
   for(int i=0;i<2;i++) if(uRect[i].z>0.) ao*=mix(1.,mix(.4,1.,smoothstep(-.2,2.4,rectD(uRect[i],p))),b);
   vec3 N=normalize(vN+vec3((n2.g-.5)*.55+(n3.g-.5)*.4,0.,(n2.a-.5)*.25+(n3.r-.5)*.3)*mix(.8,1.,z)*(1.-.5*gr*z));
-  vec3 c=applyFog(lit(a,vW,N,V,.95,.02,ao,0.),vW);
+  vec4 h=inHouse(vW+N*.09);vec3 c=applyFog(lit(gather(vW,N,h.x),h,a,vW,N,V,.95,.02,ao,0.),vW);
   float far=smoothstep(30.,58.,length(p-uPlot.xy));
   if(far>0.){float in_=uGnd.w*(1.-NIGHT);vec3 dk=mix(C3(.13,.165,.12)*(.16+uAmb.g*1.45)+uSunC.rgb*.012,C3(.20,.235,.13)*(.16+uAmb.g*1.45)*(.55+.6*n1.g),in_);c=mix(c,mix(dk,fogC(-V),clamp(1.-exp(-pow(95.*uHor.w,1.5)),.12,.9)*(1.-.35*in_)),far);}
   o=vec4(tone(c),1.);
@@ -638,7 +676,7 @@ void main(){
   vec3 a=mix(lo,hi,smoothstep(.2,.5,vT.x+(n.r-.5)*.3))*(.5+.55*n2.g+.35*pl.a);a*=mix(1.,.72,smoothstep(.6,.4,vT.x)*smoothstep(.6,.3,pl.a));
   N=normalize(N+vec3((n2.r-.5),0.,(n2.g-.5))*.7);
   float ao=mix(.55,1.,smoothstep(0.,1.4,vW.y))*mix(1.,.55,smoothstep(.55,.9,vT.x));
-  vec3 c=lit(a,vW,N,V,.95,.02,ao,0.);
+  vec4 h=vec4(0.,99.,9.,9.);vec3 c=lit(gather(vW,N,0.),h,a,vW,N,V,.95,.02,ao,0.);
   o=vec4(tone(applyFog(c,vW)),1.);
 }`;
 const TUFT_VS = `
@@ -739,23 +777,25 @@ export function sources(q) {
   const SURFACE = 'float sq2(float x){return x*x;}\n' + SURF_GLSL, MB = '#define BIAS_K .35\n';
   const H = HEAD(q), sh = '#define SHADOW\n', RD = 'float rectD(vec4 r,vec2 p){vec2 q=abs(p-r.xy)-r.zw;return length(max(q,0.))+min(max(q.x,q.y),0.);}\n' + WAY;
   const EMPTY = 'void main(){}';
+  const O = '#define OUT\n', GR = '#define TEXG(s,c,x,y) textureGrad(s,c,x,y)\n';
   return {
-    box: [H + BOX_VS, H + '#define TEXG(s,c,x,y) textureGrad(s,c,x,y)\n' + LIGHT + SURFACE + LITS + BOX_FS],
+    box0: [H + BOX_VS, H + O + '#define LITE\n' + GR + LIGHT + SURFACE + BOX_FS],
+    box: [H + BOX_VS, H + GR + LIGHT + SURFACE + LITS + BOX_FS],
     boxZ: [H + BOX_VS, H + BOXZ_FS], boxW: [H + BOX_VS, H + '#define WING\n' + BOXZ_FS],
     mesh: [H + MESH_VS, H + MB + LIGHT + SURFACE + LITS + MESH_FS],
+    meshZ: [H + '#define DEPTH\n' + MESH_VS, H + EMPTY],
     clear: [H + '#define CLEAR\n' + MESH_VS, H + '#define CLEAR\n' + MB + LIGHT + MESH_FS],
     meshS: [H + sh + MESH_VS, H + EMPTY],
-    decal: [H + DECAL_VS, H + DECAL_FS],
+    decal: [H + DECAL_VS, H + DECAL_FS], cell: [H + CELL_VS, H + EMPTY],
     ...giSources(H, LIGHT, FULL_VS, q.rays),
     boxS: [H + sh + BOX_VS, H + EMPTY],
-    ball: [H + '#define BALL\n' + BOX_VS, H + LIGHT + BALL_FS],
-    glass: [H + GLASS_VS, H + LIGHT + GLASS_FS],
-    sky: [H + FULL_VS, H + LIGHT + SKY_FS],
-    ground: [H + GROUND_VS, H + LIGHT + LAWN + GROUND_FS],
-    grass: [H + SPILL + LAWN + GRASS_VS, H + LIGHT + GRASS_FS],
-    trunk: [H + RD + TRUNK_VS, H + LIGHT + TRUNK_FS],
+    glass: [H + GLASS_VS, H + O + LIGHT + GLASS_FS],
+    sky: [H + FULL_VS, H + O + LIGHT + SKY_FS],
+    ground: [H + GROUND_VS, H + O + LIGHT + LAWN + GROUND_FS],
+    grass: [H + SPILL + LAWN + GRASS_VS, H + O + LIGHT + GRASS_FS],
+    trunk: [H + RD + TRUNK_VS, H + O + LIGHT + TRUNK_FS],
     trunkS: [H + sh + RD + TRUNK_VS, H + EMPTY],
-    tuft: [H + RD + TUFT_VS, H + LIGHT + TUFT_FS],
+    tuft: [H + RD + TUFT_VS, H + O + LIGHT + TUFT_FS],
     tuftS: [H + sh + RD + TUFT_VS, H + sh + TUFT_FS],
     ao: [H + FULL_VS, H + AO_FS],
     blur: [H + FULL_VS, H + BLUR_FS],
