@@ -5,7 +5,7 @@ export const M = {
   SLAB: 1, BLOCK: 2, CONC: 3, PINE: 4, LARCH: 5, ROOF: 6, EPS: 7, WOOL: 8, MEMB: 9, REBAR: 10,
   FRAME: 11, PLASTER: 12, OAK: 13, CEIL: 14, FABRIC: 15, DARK: 16, STONE: 17, LAMP: 18, CORD: 19,
   OSB: 20, DECK: 21, GRAVEL: 22, BOOK: 23, WHITE: 24, STEEL: 25, FIRE: 26, LINEN: 27, PAVER: 28,
-  LEAF: 29, CABIN: 30, PEG: 31, CHAR: 32, RENDER: 33,
+  LEAF: 29, CABIN: 30, PEG: 31, CHAR: 32, RENDER: 33, MIRROR: 34,
 };
 
 // Етапи на шкалі будівництва T (0 = порожня ділянка, 1 = ключі)

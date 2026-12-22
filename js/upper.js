@@ -157,6 +157,15 @@ export function skinTwo(k, e, ctx) {
 
 // ---------------------------------------------------------------- усередині
 
+/** Лутки дверей і порталу: закривають торець кладки в отворі. */
+export function casings(k, w, rnd) {
+  for (const h of w.holes) {
+    const d = w.th + .05, t0 = ST.inside[0] + .03, o = { type: GROWY, g: w.f ? G.room : G.wall, rnd }, m = h.door ? M.OAK : M.DARK;
+    for (const [u, k0] of [[h.a, 1], [h.b, -1]]) k.box(...onWall(w, u + k0 * .012, (h.y0 + h.y1) / 2, 0), ...dimWall(w, .026, h.y1 - h.y0, d), m, t0, t0 + .02, o);
+    k.box(...onWall(w, (h.a + h.b) / 2, h.y1 - .012, 0), ...dimWall(w, h.b - h.a, .026, d), m, t0, t0 + .02, o);
+  }
+}
+
 export function insideTwo(k, e, ctx) {
   const { half, inner, zg, z1, back, Lz, Yt, under, stair: st, rooms, walls } = e, g = G.room, iA = ST.inside[0];
 
@@ -166,11 +175,7 @@ export function insideTwo(k, e, ctx) {
   for (let i = 0; i < 6; i++) k.box((i % 3 - 1) * inner * .62, CEIL - .015, z1 + Lz * (i < 3 ? .34 : .74), .1, .012, .1, M.LAMP, .945, .955, { g });
   // стіна під самою стелею, лутки дверей і порталу
   for (const s of [-1, 1]) k.box(s * (inner - .011), (Yt + under(inner)) / 2, (back + zg) / 2, .02, under(inner) - Yt, zg - back, M.PLASTER, iA + .012, iA + .034, { type: GROWZ, g: G.roof });
-  for (const w of walls) for (const h of w.holes) {
-    const d = w.th + .05, t0 = iA + .03, casing = { type: GROWY, g: w.f ? g : G.wall }, m = h.door ? M.OAK : M.DARK;
-    for (const [u, k0] of [[h.a, 1], [h.b, -1]]) k.box(...onWall(w, u + k0 * .012, (h.y0 + h.y1) / 2, 0), ...dimWall(w, .026, h.y1 - h.y0, d), m, t0, t0 + .02, casing);
-    k.box(...onWall(w, (h.a + h.b) / 2, h.y1 - .012, 0), ...dimWall(w, h.b - h.a, .026, d), m, t0, t0 + .02, casing);
-  }
+  for (const w of walls) casings(k, w);
   // торець перегородки, що виходить у передпокій
   for (const w of walls) if (w.cap) k.box(w.at - .0105, w.y + w.n * BH / 2, w.b + .012, w.th + .021, w.n * BH, .022, M.PLASTER, iA + .02, iA + .04, { type: GROWY, g: w.f ? g : G.wall });
   // підлога другого поверху
@@ -179,6 +184,10 @@ export function insideTwo(k, e, ctx) {
     const x = -inner + (i + .5) * fw;
     for (const [p, q] of solids(back, zg - .04, x > st.x0 ? [[st.z0, st.z9]] : [])) k.box(x, UP + .028, (p + q) / 2, fw, .05, q - p, M.OAK, iA + .024 + i / fr * .016, iA + .044 + i / fr * .016, { type: GROWZ, g });
   }
+
+  // край плити й пояс у прорізі сходів під штукатуркою
+  const rim = (x, z, sx, sz) => k.box(x, UP - .1, z, sx, .32, sz, M.PLASTER, iA + .03, iA + .05, { g: G.wall });
+  rim(inner - .011, (st.z0 + st.z9) / 2, .022, st.z9 - st.z0); rim((st.x0 + inner) / 2, st.z9 - .005, inner - st.x0, .024); rim((st.x0 + inner) / 2, st.z0 + .005, inner - st.x0, .024); rim(st.x0 + .005, (st.z0 + st.z9) / 2, .024, st.z9 - st.z0);
 
   // сходи: два марші по сім східців і майданчик біля скла
   const ry = 3 / 16, ts = (i) => [.9 + i * .0012, .922 + i * .0012], so = { type: DROP, from: [0, .6, 0], g };

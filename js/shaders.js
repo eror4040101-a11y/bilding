@@ -106,9 +106,9 @@ vec3 lit(vec3 alb,vec3 P,vec3 N,vec3 V,float rough,float f0,float ao,float refl)
   float k=h.x*uAnim.w,nl=dot(N,uSun.xyz),sh=nl>0.?shadow(P,N,nl):0.;
   vec3 amb=mix(uGnd.rgb,uAmb.rgb,N.y*.5+.5);
   amb+=uGlow.rgb*.12*max(dot(N,normalize(vec3(uSun.x,.12,uSun.z))),0.);
-  float day=exp(-max(h.y,0.)*.17);
-  vec3 ain=(uAmb.rgb*(.8*day+.13)+uSunC.rgb*.045*day)*vec3(1.06,1.,.93)*(.74+.26*N.y);
-  float cor=(1.-.34*exp(-max(h.z,0.)*3.2))*(1.-.2*exp(-max(h.w,0.)*2.2));
+  float eye=uGnd.w*(1.-NIGHT),day=mix(exp(-max(h.y,0.)*.17),1.,eye*.72); // eye: ми всередині, очі звикли
+  vec3 ain=(uAmb.rgb*(.8*day+.13)+uSunC.rgb*(.045+.05*eye)*day)*vec3(1.06,1.,.93)*(.74+.26*N.y);
+  float cor=(1.-(.34-.16*uGnd.w)*exp(-max(h.z,0.)*3.2))*(1.-.2*exp(-max(h.w,0.)*2.2));
   amb=mix(amb,ain,k);
   vec3 c=alb*(uSunC.rgb*max(nl,0.)*sh+amb*ao*mix(1.,cor,k)+lamps(P,N,h.x)*mix(1.,cor*ao,h.x));
   float nv=max(dot(N,V),.03),F=f0+(1.-f0)*pow(1.-nv,5.);
@@ -154,7 +154,7 @@ void main(){
   float bev=0.;
 #else
   float bev=bc<.5?.007:bc<1.5?.045:bc<2.5?.11:9.;
-  if(i4.x<1.5) bev=0.;
+  if(i4.x<1.5||abs(i4.x-12.)<.5) bev=0.; // на штукатурці фаска малювала б шви
 #ifdef BALL
   bev=0.;bc=0.;
 #endif
@@ -176,6 +176,8 @@ out vec4 o;
 void main(){
   vec3 N=normalize(vN),V=normalize(uCam.xyz-vW),an=abs(vNl);
   int m=int(vM.x+.5);float r=vM.y;
+  // дах крила заходить під дах будинку: усередині кімнат його не видно
+  if(uV2[1].w>.5&&T_>.88&&(m==4||m==6||m==9||m==20)&&vW.x>1.&&vW.x<uV1[0].x-.3&&abs(vW.z-uV0[1].y)<uV1[1].x+.7&&vW.y>uV1[0].z-.4&&vW.y<uV1[0].z+(uV1[0].x-vW.x)*uV1[0].w) discard;
   vec2 uv,hs;
   if(an.x>an.y&&an.x>an.z){uv=vL.zy;hs=vS.zy*.5;}else if(an.y>an.z){uv=vL.xz;hs=vS.xz*.5;}else{uv=vL.xy;hs=vS.xy*.5;}
   vec2 g=hs.x>=hs.y?uv:uv.yx;
@@ -244,6 +246,7 @@ void main(){
   else if(m==28){a=mix(C3(.66,.66,.64),C3(.52,.52,.51),nA.r)*(.9+.2*nC.g)*mix(.75,1.,seam);}
   else if(m==30){float rb=abs(fract(vL.z*3.3+vL.x*3.3)-.5);a=C3(.62,.66,.68)*(.82+.3*smoothstep(.1,.3,rb));rough=.55;f0=.06;refl=.15;}
   else if(m==32){a=mix(C3(.25,.255,.26),C3(.15,.155,.16),grain*.7+r*.3)*mix(.5,1.,seam);rough=.62;refl=.14;}
+  else if(m==34){a=C3(.66,.71,.74)*(.9+.12*smoothstep(-.1,.1,vL.x*.6+vL.y));rough=.2;f0=.08;}
   else if(m==33){vec4 n=texture(uNoise,vW.zy*.9+vW.xy*.31);a=C3(.88,.87,.845)*(.95+.08*n.g);}
   // контакт із землею: унизу стін темніше
   float ao=1.;

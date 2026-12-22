@@ -3,6 +3,7 @@
 
 import { makeHouse, STAGES, ST, laidAt } from './house.js?v=1';
 import { World, pickQuality, TIERS } from './world.js?v=1';
+import { makeTour } from './tour.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
@@ -258,9 +259,9 @@ const jump = (id, f = .45) => { const s = seg(id), y = story.offsetTop + (s.from
 
 // ---------------------------------------------------------------- калькулятор: камера навколо дому
 const orb = { az: .6, el: .15, taz: .6, tel: .15, lift: 0, dusk: 0, keep: .15, D: 40, sx: 0, sy: 0, fov: 34 };
-const box = [0, 1, 0, 1]; // вільне місце для дому поруч із панеллю: [x0, x1, y0, y1] у координатах кадру
+const calcBox = [0, 1, 0, 1]; // вільне місце для дому поруч із панеллю: [x0, x1, y0, y1] у координатах кадру
 
-function fitHouse(az, el, lift) {
+function fitHouse(az, el, lift, box = calcBox) {
   const asp = view.w / view.h, ce = Math.cos(el), dir = [Math.sin(az) * ce, Math.sin(el), Math.cos(az) * ce], o = [house.center[0], mix(house.height * .4, 1.4, lift), .6];
   const { D, t, b } = place(corners(house, lift), o, dir, asp, tan(34), box, 37);
   return { D, o, dir, fov: deg(t), sx: (box[0] + box[1] - b[0] - b[1]) / 2, sy: (box[2] + box[3] - b[2] - b[3]) / 2 };
@@ -268,7 +269,7 @@ function fitHouse(az, el, lift) {
 function measure() {
   const p = $('.calc__pin').getBoundingClientRect(), v = pad.getBoundingClientRect(), W = view.w, H = view.h, small = narrow.matches;
   const x0 = v.left + W * .025, x1 = v.right - W * (small ? .025 : .004), y0 = v.top - p.top + (small ? 62 : 18), y1 = v.bottom - p.top - (small ? 34 : 84);
-  box[0] = x0 / W * 2 - 1; box[1] = x1 / W * 2 - 1; box[2] = 1 - y1 / H * 2; box[3] = 1 - y0 / H * 2;
+  calcBox[0] = x0 / W * 2 - 1; calcBox[1] = x1 / W * 2 - 1; calcBox[2] = 1 - y1 / H * 2; calcBox[3] = 1 - y0 / H * 2;
 }
 let T2 = 1, day2 = 1.62, night2 = 0;
 function stepCalc(dt, fresh) {
@@ -285,6 +286,50 @@ function stepCalc(dt, fresh) {
   S.cam = { pos: add(g.o, g.dir, orb.D), tgt: g.o, fov: orb.fov, shift: [orb.sx, orb.sy] }; S.glow = 1 - .55 * S.lift;
   stage.style.setProperty('--veil', '0');
 }
+
+// ---------------------------------------------------------------- прогулянка домом
+const tourEl = $('#tour'), hintEl = $('#tour-hint'), root = document.documentElement, coarse = matchMedia('(pointer: coarse)').matches;
+const tour = makeTour({
+  el: tourEl, ring: $('#ring'), view, reduced, wake, world: () => world, house: () => house, fit: fitHouse,
+  T: () => (tour.full ? 1 : PACK[cfg.pack].T),
+  say: tourSay, used: () => hintEl.classList.add('is-off'),
+  flash: () => { const e = $('#tour-flash'); e.classList.remove('is-on'); void e.offsetWidth; e.classList.add('is-on'); },
+});
+function tourSay() {
+  const out = tour.mode === 'orbit', f = tour.path ? tour.path.goal.f : tour.f, two = house.floors > 1 && tour.upstairs();
+  for (const b of $$('[data-go]')) b.setAttribute('aria-pressed', b.dataset.go === 'out' ? out : !out && +b.dataset.go === f);
+  $('[data-go="1"]').hidden = !two; $('[data-go="0"]').textContent = two ? '1 поверх' : 'Усередині';
+  const l = $('#tour-lift'), d = $('#tour-dusk'), full = tour.full || cfg.pack === 'full';
+  l.hidden = !out; l.setAttribute('aria-pressed', !!tour.tlift); l.textContent = tour.tlift ? 'Повернути дах' : 'Зняти дах';
+  d.hidden = !full; d.setAttribute('aria-pressed', !!tour.dusk); d.textContent = tour.dusk ? 'Повернути день' : 'Увімкнути вечір';
+}
+let tourBack = null;
+function openTour(from, by) {
+  if (!live || tour.on) return;
+  tourBack = { y: scrollY, by }; tour.full = from === 'story';
+  tourEl.hidden = false; root.classList.add('is-tour'); for (const e of [$('main'), $('footer'), $('#top'), plan]) e.inert = true;
+  hintEl.textContent = coarse ? 'Ведіть пальцем, щоб роздивитись. Двома пальцями наближайте. Торкніться двічі там, куди хочете перейти.' : 'Тягніть мишкою, щоб роздивитись. Коліщатко наближає. Двічі клікніть там, куди хочете перейти.';
+  hintEl.classList.remove('is-off');
+  if (from === 'story') tour.open({ cam: S.cam, inside: true, day: S.day, night: S.night });
+  else if (from === 'calc') tour.open({ cam: S.cam, az: orb.az, el: orb.el, day: day2, night: night2 });
+  else tour.open({ az: .6, el: .2, day: 1.62, night: 0 });
+  if (from === 'calc') tour.place(0);
+  history.pushState({ tour: 1 }, ''); tourEl.focus({ preventScroll: true }); wake();
+}
+function endTour() {
+  if (!tour.on) return;
+  tour.close(); mode = ''; tourEl.hidden = true; root.classList.remove('is-tour'); for (const e of [$('main'), $('footer'), $('#top'), plan]) e.inert = false;
+  const { y, by } = tourBack, back = () => scrollTo({ top: y, behavior: 'instant' }); back(); requestAnimationFrame(back); by?.focus({ preventScroll: true }); wake();
+}
+const leaveTour = () => { if (!tour.on) return; if (history.state?.tour) history.back(); else endTour(); };
+addEventListener('popstate', endTour);
+$('#tour-close').addEventListener('click', leaveTour);
+$('#tour-lift').addEventListener('click', () => { tour.tlift = tour.tlift ? 0 : 1; if (tour.tlift) tour.tel = Math.max(tour.tel, .8); tourSay(); wake(); });
+$('#tour-dusk').addEventListener('click', () => { tour.dusk = tour.dusk ? 0 : 1; tourSay(); wake(); });
+for (const b of $$('[data-go]')) b.addEventListener('click', () => { tour.place(b.dataset.go === 'out' ? 'out' : +b.dataset.go); wake(); });
+for (const b of $$('[data-tour]')) b.addEventListener('click', () => openTour(b.dataset.tour, b));
+const pill = $('#pill'), sceneEnds = [calc, $('#form')];
+function pillShow() { const h = innerHeight, c = sceneEnds[0].getBoundingClientRect(); pill.classList.toggle('is-on', live && story.getBoundingClientRect().bottom < h * .3 && !(c.top < h * .8 && c.bottom > h * .2) && sceneEnds[1].getBoundingClientRect().top > h * .7); }
 
 // ---------------------------------------------------------------- запасний варіант без 3D
 const PICS = { site: 'site', slab: 'slab', walls: 'walls', roof: 'roof', warm: 'warm', inside: 'inside', keys: 'hero', hero: 'hero', enter: 'enter' };
@@ -326,12 +371,13 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.1, (now - last) / 1000 || .016); last = now;
   const a = story.getBoundingClientRect(), b = calc.getBoundingClientRect(), h = innerHeight;
-  const m = a.bottom > 0 ? 'story' : b.top < h && b.bottom > 0 ? 'calc' : '';
+  const m = tour.on ? 'tour' : a.bottom > 0 ? 'story' : b.top < h && b.bottom > 0 ? 'calc' : '';
   togglePlan(a.bottom, h);
   if (!m) { mode = m; return; }
   const fresh = m !== mode;
   let cur = null;
-  if (m === 'story') { if (fresh) { mode = 'x'; } cur = stepStory(dt); } else stepCalc(dt, fresh);
+  if (m === 'story') { if (fresh) { mode = 'x'; } cur = stepStory(dt); } else if (m === 'tour') { S.cam = tour.step(dt, now); S.T = tour.full ? 1 : PACK[cfg.pack].T; S.day = tour.day; S.night = tour.night * smooth(.9, .98, S.T); S.lift = tour.lift; S.clear = true; S.eye = tour.eye; S.glow = tour.mode === 'walk' ? .4 : 1 - .55 * tour.lift; } else stepCalc(dt, fresh);
+  if (m !== 'tour') S.eye = 0;
   mode = m;
   if (!live) { if (dt < .1 && pace.rest.length < 120) pace.rest.push(dt * 1000); drawStill(...(cur || [{ id: 'calc' }, 0])); return; }
   // коли нічого не рухається, вистачає тридцяти кадрів: лише вітер у кронах
@@ -342,8 +388,9 @@ function frame(now) {
   if (idle || fresh || gap > 900) pace.skip = Math.max(pace.skip, 2); else keepPace(gap);
   S.time = reduced ? 2 : (S.time + dt) % 3600;
   const e = 1 - Math.exp(-dt * 3); parallax.x += (parallax.tx - parallax.x) * e; parallax.y += (parallax.ty - parallax.y) * e;
-  const c = S.cam; c.pos = [c.pos[0] + parallax.x * .5, Math.max(.7, c.pos[1] - parallax.y * .22), c.pos[2] - parallax.x * .3];
+  const c = S.cam; if (m !== 'tour') c.pos = [c.pos[0] + parallax.x * .5, Math.max(.7, c.pos[1] - parallax.y * .22), c.pos[2] - parallax.x * .3];
   world.render(S);
+  if (m === 'tour') tour.after(now);
 }
 
 const togglePlan = (bottom, h) => plan.classList.toggle('is-off', bottom < h * .92);
@@ -354,7 +401,7 @@ function size() {
 }
 
 function fail() {
-  live = false; for (const c of $$('.scene')) c.hidden = true;
+  live = false; leaveTour(); root.classList.remove('has-3d'); pillShow(); for (const c of $$('.scene')) c.hidden = true;
   $('.tools').hidden = true; $('.hint').hidden = true;
   pad.removeAttribute('tabindex'); pad.removeAttribute('role'); pad.removeAttribute('aria-label');
 }
@@ -369,7 +416,7 @@ function boot(tier) {
     try { if (!w.ready()) { setTimeout(wait, 40); return; } } catch (e) { console.warn(e); giveUp(); return; }
     if (pace.rest.length > 12) pace.vs = clamp(pick(pace.rest, .3), 6, 34);
     world = w; canvas = cv; view.scale = Math.min(devicePixelRatio || 1, w.q.dpr); pace.gaps = []; pace.skip = 30; pace.swap = false;
-    w.setHouse(house); live = true; size(); wake();
+    w.setHouse(house); live = true; root.classList.add('has-3d'); size(); wake(); pillShow();
     requestAnimationFrame(() => requestAnimationFrame(() => cv.classList.add('is-live')));
     if (old) { setTimeout(() => { was.remove(); old.dispose(); }, 1200); return; }
     mode = ''; pad.tabIndex = 0; pad.setAttribute('role', 'application'); pad.setAttribute('aria-label', 'Модель дому. Стрілки обертають її.');
@@ -379,7 +426,7 @@ function boot(tier) {
 
 // ---------------------------------------------------------------- події
 addEventListener('resize', () => { size(); wake(); });
-addEventListener('scroll', () => { wake(); tone(); }, { passive: true });
+addEventListener('scroll', () => { wake(); tone(); pillShow(); }, { passive: true });
 if (matchMedia('(pointer: fine)').matches && !reduced) addEventListener('pointermove', (e) => { parallax.tx = e.clientX / innerWidth * 2 - 1; parallax.ty = e.clientY / innerHeight * 2 - 1; wake(); }, { passive: true });
 
 const top = $('#top'), TONES = [[story, 'scene'], [$('#deal'), 'light'], [calc, 'scene'], [$('#pay'), 'light'], [$('#projects'), 'light'], [$('#report'), 'light'], [$('#faq'), 'light'], [$('#form'), 'dark'], [$('#contacts'), 'dark']];
@@ -394,7 +441,7 @@ document.addEventListener('click', (e) => {
 });
 const burger = $('.burger'), menu = (v) => { $('#menu').classList.toggle('is-open', v); top.classList.toggle('is-open', v); burger.setAttribute('aria-expanded', v); };
 burger.addEventListener('click', () => menu(burger.getAttribute('aria-expanded') !== 'true'));
-addEventListener('keydown', (e) => { if (e.key === 'Escape') menu(false); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') { menu(false); leaveTour(); } });
 for (const d of $$('dialog')) d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
 
 const panel = $('#panel'); let queued = null;

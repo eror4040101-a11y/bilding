@@ -234,6 +234,7 @@ export class World {
       if (!far(x, z, near ? 3.4 : 4.4)) continue;
       trees.push([x, z, r]);
     }
+    this.trees = trees;
     const tr = [];
     for (const [x, z, r] of trees) {
       const y = heightAt(x, z), H = 14.5 + R() * 7.5, rd = .13 + H * .0062 + R() * .05, s = R() * .98, lx = (R() - .5) * 1.6, lz = (R() - .5) * 1.6;
@@ -354,9 +355,9 @@ export class World {
     const V = look(cam.pos, cam.tgt), PM = persp(fov, asp, near, farZ, sx, sy), vp = this.vp = mul(PM, V.m);
     // тінь: ортокамера сонця навколо будинку
     const E = H.radius + 9.5, c = [H.center[0], 2, H.center[2]], LV = look([c[0] + sun[0] * 70, c[1] + sun[1] * 70, c[2] + sun[2] * 70], c), svp = mul(BIAS, mul(ortho(E, 8, 135), LV.m));
-    u.set(vp, O.uVP); u.set(svp, O.uSVP); u.set(invert(vp), O.uIVP);
-    u.set([...cam.pos, s.time], O.uCam); u.set([...sun, 2.1 / q.shadow], O.uSun); u.set([...d.sun, d.exp], O.uSunC);
-    u.set([...d.zen, s.night], O.uZen); u.set([...d.hor, d.fog], O.uHor); u.set([...d.glow, d.cloud], O.uGlow); u.set([...d.amb, d.tight], O.uAmb); u.set([...d.gnd, 0], O.uGnd);
+    u.set(vp, O.uVP); u.set(svp, O.uSVP); u.set(this.ivp = invert(vp), O.uIVP);
+    u.set([...cam.pos, s.time], O.uCam); u.set([...sun, 2.1 / q.shadow], O.uSun); u.set([...d.sun, d.exp * (1 + .5 * (s.eye || 0) * (1 - s.night))], O.uSunC);
+    u.set([...d.zen, s.night], O.uZen); u.set([...d.hor, d.fog], O.uHor); u.set([...d.glow, d.cloud], O.uGlow); u.set([...d.amb, d.tight], O.uAmb); u.set([...d.gnd, s.eye || 0], O.uGnd);
     H.lamps.forEach((l, i) => { if (l.up) u[O.uLp + i * 4 + 1] = l.p[1] + l.up * (s.lift || 0); });
     u.set([s.T, s.lift || 0, s.grow ?? smooth(.905, .985, s.T), smooth(.6, .68, s.T) * (1 - smooth(0, .5, s.lift || 0))], O.uAnim);
     u.set([this.w, this.h, 1 / this.w, 1 / this.h], O.uScr); u.set([s.calm ? 1 : 0, s.clear ? H.radius : 0, H.center[0], H.center[2]], O.uMisc);
@@ -430,7 +431,7 @@ export class World {
     bind(4, this.g1.t); pass('gauss', this.g3, (P) => gl.uniform2f(P.u('uD'), 1.5 / this.g3.w, 0));
     bind(4, this.g3.t); pass('gauss', this.g4, (P) => gl.uniform2f(P.u('uD'), 0, 1.5 / this.g3.h));
     bind(4, this.rs.t); if (q.ao) bind(5, this.a1.t); bind(6, this.g4.t);
-    pass('comp', null, (P) => gl.uniform4f(P.u('uK'), q.ao ? 1 : 0, glow, .5, .018));
+    pass('comp', null, (P) => gl.uniform4f(P.u('uK'), q.ao ? 1 - .55 * (s.eye || 0) : 0, glow, .5, .018));
     bind(4, null); bind(5, null); bind(6, null);
   }
 }
