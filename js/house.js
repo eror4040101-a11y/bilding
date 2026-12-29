@@ -589,8 +589,10 @@ function outside(k, { S, L, R, d, mv, ctx }) {
   const len = z2 - zg, nb = Math.round(len / .15);
   for (let i = 0; i < nb; i++) k.box(0, Y0 + .012, zg + .06 + (i + .5) * (len - .06) / nb, i * .15 < R && !mv.two ? w - .64 : w, .035, (len - .06) / nb + .0004, M.DECK, .832 + i / nb * .02, .842 + i / nb * .02, { type: DROP, from: [0, .8, .6], g: G.fac });
   for (const x of [-w / 2 + .1, 0, w / 2 - .1]) k.box(x, .18, (L / 2 + z2) / 2, .12, .3, 2.6, M.PINE, .824, .834, { type: GROWY });
-  k.box(0, .204, z2 - .02, w, .312, .04, M.DECK, .845, .852, { type: GROWX });
-  k.box(-w / 2 + .02, .204, (L / 2 + z2) / 2, .04, .312, 2.7, M.DECK, .845, .852, { type: GROWZ }); k.box(w / 2 - .02, .204, (L / 2 + z2) / 2, .04, .312, 2.7, M.DECK, .845, .852, { type: GROWZ });
+  for (const y of [.126, .282]) { // боки тераси: по дві дошки
+    k.box(0, y, z2 - .02, w, .156, .04, M.DECK, .845, .852, { type: GROWX });
+    for (const s of [-1, 1]) k.box(s * (w / 2 - .02), y, (L / 2 + z2) / 2, .04, .156, 2.7, M.DECK, .845, .852, { type: GROWZ });
+  }
   k.box(0, .1, z2 + .22, 3, .18, .42, M.DECK, .848, .856);
   k.rects.push([0, (L / 2 + z2) / 2 + .2, w / 2, (z2 - L / 2) / 2 + .3]);
   // світильники на обшивці ґанку

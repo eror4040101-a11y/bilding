@@ -254,8 +254,28 @@ const rollAt = (t) => { const i = clamp((t - OPEN - CALM) * FPS, 0, ROLL.length 
 const rollTime = (p) => { const i = ROLL.findIndex((v) => v >= p); return OPEN + CALM + (i < 0 ? ROLL.length - 1 : i) / FPS; };
 
 const show = { on: !reduced, p: 0, v: 0, rest: 0, end: false, go: false, hero: 0, hold: .35, dead: false, key: '' };
-const reelEl = $('#film'), reel = { el: reelEl, on: !!reelEl, over: false, hand: 0, live: -1, board: 0, tall: innerWidth / innerHeight < .8, seen: false };
-if (reelEl) { reelEl.addEventListener('ended', () => { reel.over = true; ignite(); }); reelEl.addEventListener('error', () => dropReel(), true); }
+const reelEl = $('#film'), reel = { el: reelEl, on: !!reelEl, over: false, hand: 0, live: -1, board: 0, tall: innerWidth / innerHeight < .8, seen: false, lite: false, still: 0, drop: [0, 0, 0, 0], net: [0, 0, 0], last: 0, at: 0 };
+const hookReel = (e) => { e.addEventListener('ended', () => { if (e !== reel.el) return; reel.over = true; ignite(); }); e.addEventListener('error', () => { if (e === reel.el) dropReel(); }, true); };
+if (reelEl) hookReel(reelEl);
+/** Мережа чи телефон не тягнуть чітке відео: завмираємо на поточному кадрі, і з того самого місця продовжує легше. */
+function lighten() {
+  const a = reel.el; if (reel.lite || !/-hd\./.test(a.currentSrc)) return; reel.lite = true;
+  const n = a.cloneNode(), at = a.currentTime, src = a.currentSrc.replace('-hd.', '.'), hold = document.createElement('canvas');
+  if (a.videoWidth && a.readyState > 1) { hold.className = 'film'; hold.width = a.videoWidth / 2; hold.height = a.videoHeight / 2; hold.getContext('2d').drawImage(a, 0, 0, hold.width, hold.height); a.after(hold); }
+  a.removeAttribute('id'); n.muted = true; n.src = src; hookReel(n); a.before(n); reel.el = n; reel.at = at; a.removeAttribute('src'); a.load(); a.remove(); // чітке більше не качаємо: уся мережа легшому
+  const go = () => { reel.at = 0; hold.remove(); };
+  n.addEventListener('loadedmetadata', () => { if (at < .05) return go(); n.currentTime = at; n.addEventListener('seeked', go, { once: true }); }, { once: true });
+}
+/** Стежить, чи відео не стоїть, чи встигає качатись і чи не губить кадри. Ривок самої сторінки не рахується: беремо не більше 50 мс за крок. */
+function guardReel(v, want) {
+  const now = performance.now(), D = reel.drop, step = Math.min(50, now - (reel.last || now)); reel.last = now;
+  if (!want || v.paused || v.seeking || v.readyState > 2) reel.still = 0; else if ((reel.still += step) > 900) return lighten();
+  if (now - reel.net[0] > 500) { // запас попереду малий і росте повільніше, ніж грає
+    const q = v.buffered, end = q.length ? q.end(q.length - 1) : 0, k = (end - reel.net[1]) / (now - reel.net[0]) * 1000; if (reel.net[0] && want && end < v.duration - .3 && end - v.currentTime < 2.5 && k < 1) { if (++reel.net[2] > 1) return lighten(); } else reel.net[2] = 0; reel.net[0] = now; reel.net[1] = end;
+  }
+  if (now < 4000 || now - D[0] < 2000) return; const q = v.getVideoPlaybackQuality?.(); if (!q) return; const all = q.totalVideoFrames - D[1], lost = q.droppedVideoFrames - D[2];
+  const bad = D[0] && want && now - D[0] < 2600 && all > 40 && lost / all > .3 ? D[3] + 1 : 0; if (bad > 1) lighten(); reel.drop = [now, q.totalVideoFrames, q.droppedVideoFrames, bad];
+}
 /** Прибрати відео: його заступила жива сцена, або воно не завантажилось. */
 function stopReel() { reel.live = -1; if (!reel.on) return; reel.on = false; const e = reel.el; e.classList.add('is-off'); tagsOff(); setTimeout(() => { e.pause(); e.remove(); }, 700); }
 function dropReel() { if (reel.on) { stopReel(); ignite(); } }
@@ -275,9 +295,9 @@ function advance(dt, seen) {
 /** Відео: де ми за розкладом, туди й картки. */
 function follow(seen) {
   const v = reel.el; if (!v.isConnected) return dropReel(); const want = show.on && seen && !document.hidden && !reel.over;
-  if (want && v.paused) v.play()?.catch((e) => { if (e.name !== 'AbortError') dropReel(); }); else if (!want && !v.paused && !reel.over) v.pause();
+  if (want && v.paused) v.play()?.catch((e) => { if (e.name !== 'AbortError') dropReel(); }); else if (!want && !v.paused && !reel.over) v.pause(); if (!reel.lite) guardReel(v, want);
   if (v.currentTime > .05) reel.seen = true; else if (!reel.over && want && performance.now() > 7000) return dropReel(); // повільна мережа: не чекаємо
-  const t = reel.over ? rollLen : v.currentTime; reel.t = t; sp = rollAt(t); show.end = reel.over; show.go = t > OPEN; active = performance.now();
+  const t = reel.over ? rollLen : reel.at || v.currentTime; reel.t = t; sp = rollAt(t); show.end = reel.over; show.go = t > OPEN; active = performance.now();
 }
 const playBtn = $('#play'), skipBtn = $('#skip');
 function showUi() {
@@ -288,13 +308,17 @@ function flashCut() { const e = $('#cut'); e.classList.remove('is-on'); void e.o
 const sameHome = () => cfg.area === 142 && cfg.floors === 1 && cfg.fac === 'larch';
 /** Перейти до розділу й грати звідти. */
 function seek(id, f = .02) {
-  const s = seg(id), p = s.from + s.len * f, q = reel.on && reel.el.seekable, far = q && q.length ? q.end(q.length - 1) : 0; if (reel.on && (!sameHome() || far < rollTime(p))) { stopReel(); ignite(); } // інший дім або відео не вміє перемотувати: граємо наживо flashCut(); Object.assign(show, { on: true, v: 0, rest: 0, end: false, go: true }); shownPaid = -1; sp = p;
+  const s = seg(id), p = s.from + s.len * f, q = reel.on && reel.el.seekable, far = q && q.length ? q.end(q.length - 1) : 0;
+  if (reel.on && (!sameHome() || far < rollTime(p))) { stopReel(); ignite(); } /* інший дім або відео не вміє перемотувати: граємо наживо */
+  flashCut(); Object.assign(show, { on: true, v: 0, rest: 0, end: false, go: true }); shownPaid = -1; sp = p;
   if (reel.on) { reel.over = false; reel.el.currentTime = rollTime(p); reel.el.play()?.catch(() => {}); } else reel.live = -1; wake(); showUi();
   if (story.getBoundingClientRect().bottom < innerHeight * .9) scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
 }
 playBtn.addEventListener('click', () => { if (show.end) return seek('rewind'); show.on = !show.on; if (show.on && !show.go && live) show.hold = 0; wake(); showUi(); });
 skipBtn.addEventListener('click', () => { $('#deal').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' }); });
 
+/** Затемнення під текстом: окремий шар, тож зміна прозорості нічого не перемальовує. */
+const veilEl = $('.veil'); let veilAt = ''; function setVeil(v) { if (+v === 1) v = '.999'; if (v !== veilAt) veilEl.style.opacity = veilAt = v; }
 /** Стан сцени в цю мить показу: етап, світло, сніг, камера. */
 function pose(p) {
   const [s, f] = segAt(p), g = ST[s.id] ? clamp(f / .8) : s.id === 'rewind' ? smooth(.04, .96, f) : f;
@@ -308,7 +332,7 @@ function rollPose(t) { const r = pose(rollAt(t)); if (t < OPEN) S.cam = filmFram
 function stepStory(dt) {
   const seen = story.getBoundingClientRect().bottom > innerHeight * .45 && !tour.on; if (reel.on) follow(seen); if (!reel.on) advance(dt, seen); showUi();
   const [s, f] = pose(sp), isStage = !!ST[s.id];
-  stage.style.setProperty('--veil', (s.id === 'hero' ? 1 : s.id === 'rewind' ? mix(1, narrow.matches ? .5 : .35, smooth(0, .4, f)) : s.id === 'enter' ? smooth(.55, .8, f) * .75 : s.id === 'winter' ? smooth(.25, .4, f) * .55 : narrow.matches ? .35 : 0).toFixed(3));
+  setVeil((s.id === 'hero' ? 1 : s.id === 'rewind' ? mix(1, narrow.matches ? .5 : .35, smooth(0, .4, f)) : s.id === 'enter' ? smooth(.55, .8, f) * .75 : s.id === 'winter' ? smooth(.25, .4, f) * .55 : narrow.matches ? .35 : 0).toFixed(3));
   // яка картка на екрані
   const card = s.id === 'winter' ? (f > .30 && f < .93 ? 'winter' : '') : s.id === 'hero' ? (f < .7 ? 'hero' : '') : s.id === 'rewind' ? (f > .06 && f < .84 ? 'rewind' : '') : s.id === 'enter' ? (f > .6 ? 'enter' : '') : f > .03 && f < .975 ? s.id : '';
   if (card !== on) { acts[on]?.classList.remove('is-on'); acts[card]?.classList.add('is-on'); on = card; }
@@ -398,7 +422,7 @@ function stepCalc(dt, fresh) {
   orb.D = near(orb.D, g.D, 8); orb.sx = near(orb.sx, g.sx, 8); orb.sy = near(orb.sy, g.sy, 8); orb.fov = near(orb.fov, g.fov, 8);
   if (Math.abs(orb.D - g.D) > .02) active = performance.now();
   S.cam = { pos: add(g.o, g.dir, orb.D), tgt: g.o, fov: orb.fov, shift: [orb.sx, orb.sy] }; S.glow = 1 - .55 * S.lift;
-  stage.style.setProperty('--veil', '0');
+  setVeil('0');
 }
 /** Підписи шарів: точка на самому шарі, напис поруч. */
 const marksEl = $('#marks'); let marks = [];

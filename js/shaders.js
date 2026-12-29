@@ -338,11 +338,18 @@ void main(){
   if(m==1){ // плита
     float wet=1.-smoothstep(.2,.29,T_);
     vec4 nw=texture(uNoise,vW.xz*.13),nx=texture(uNoise,vW.xz*.9);
-    a=mix(C3(.62,.62,.60),C3(.52,.52,.50),nw.r)*(.86+.28*nx.g);a*=mix(1.,.55,wet);rough=mix(.8,.22,wet);refl=wet;f0=mix(.03,.05,wet);
+    a=mix(C3(.62,.62,.60),C3(.52,.52,.50),nw.r)*(.86+.28*nx.g);
+#if FINE
+    {vec4 nF=texture(uNoise,(an.y>.5?vW.xz:uv)*5.7);a*=(.93+.14*nF.g)*(1.-.14*smoothstep(.80,.88,nF.a));}
+#endif
+    a*=mix(1.,.55,wet);rough=mix(.8,.22,wet);refl=wet;f0=mix(.03,.05,wet);
   }
   else if(m==2){ // газоблок
     a=mix(C3(.88,.87,.84),C3(.79,.78,.75),nA.r)*(.95+.1*r);
     float pore=smoothstep(.62,.8,nC.g);a*=1.-.16*pore;a*=mix(.62,1.,seam);
+#if FINE
+    vec4 nF=texture(uNoise,uv*9.1+r*vec2(5.1,2.7));a*=1.-.20*smoothstep(.60,.78,nF.g)*(1.-far);a*=.95+.10*nF.r;N=normalize(N+(nF.g-.5)*.16*(1.-far)*vec3(1.,.4,.7));
+#endif
   }
   else if(m==3){a=mix(C3(.60,.60,.58),C3(.48,.48,.47),nA.r)*(.86+.28*nC.g)*mix(.8,1.,seam);}
   else if(m==4||m==31){ // сосна
@@ -350,6 +357,7 @@ void main(){
     if(m==31) a*=vec3(.95,.92,.9);
   }
   else if(m==5){ // модрина на фасаді
+    {float hb=min(hs.x,hs.y),fa=smoothstep(.7,1.5,fw/hb);seam=min(seam,mix(1.-sat((.006+fw*.5-e1)/fw),1.-.006/hb,fa));}
     a=mix(C3(.60,.425,.295),C3(.42,.285,.19),grain*.7+.3*r)*(.8+.4*mix(h11(vM.y*91.),.5,far));a*=mix(.42,1.,seam);rough=.7;refl=.12;
   }
   else if(m==6){ // фальцевий метал
@@ -384,7 +392,8 @@ void main(){
   else if(m==18){a=C3(.95,.88,.76);em=1.;}
   else if(m==19){a=C3(1.,.36,.16);em=.0;rough=.6;}
   else if(m==20){vec4 c1=texture(uNoise,uv*.85+r*3.);a=mix(C3(.75,.60,.42),C3(.54,.405,.26),c1.a)*(.9+.2*nC.g)*mix(.72,1.,seam);}
-  else if(m==21){seam=mix(seam,.8,smoothstep(.10,.42,fw/min(hs.x,hs.y)));a=mix(C3(.55,.42,.32),C3(.40,.30,.225),grain*.7+r*.3)*mix(.45,1.,seam);rough=.6;refl=.1+.25*NIGHT;f0=.04;}
+  else if(m==21){ // тераса: щілини рахуємо за площею пікселя, тож дошки видно й під гострим кутом
+    float hb=min(hs.x,hs.y),fa=smoothstep(.7,1.5,fw/hb),rb=mix(vM.y,.5,fa);seam=mix(1.-sat((.007+fw*.5-e1)/fw),1.-.007/hb,fa);a=mix(C3(.56,.425,.32),C3(.40,.295,.22),grain*.55+rb*.45)*(.86+.28*rb)*mix(.24,1.,seam);rough=.6;refl=.1+.25*NIGHT;f0=.04;}
   else if(m==22){vec2 gp=an.y>.5?vW.xz:vec2(vW.x+vW.z,vW.y*1.3);vec4 n=texture(uNoise,gp*1.7),n2=texture(uNoise,vW.xz*.4);float gx=n.a-texture(uNoise,gp*1.7+vec2(.011,0.)).a,gy=n.a-texture(uNoise,gp*1.7+vec2(0.,.011)).a;
     a=mix(C3(.64,.63,.61),C3(.42,.415,.41),n.a)*(.75+.5*n2.r)*(1.-.62*smoothstep(.03,.16,abs(gx)+abs(gy)));N=normalize(N+vec3(gx,0.,gy)*.9);}
   else if(m==23){float h=h11(r*71.);a=h<.2?C3(.70,.30,.18):h<.4?C3(.20,.32,.36):h<.6?C3(.82,.76,.62):h<.8?C3(.28,.30,.24):C3(.62,.48,.22);a*=.9;}
@@ -593,10 +602,27 @@ void main(){
   vec3 lawn=lawnCol(p,n0,n1)*(.6+.44*n3.g+.4*n2.g);
   float gr=sat(uAnim.z*2.2-1.2*sat(1.+sd*.13)-.4*n1.r);
   moss*=mix(1.,.42,smoothstep(26.,46.,length(p-uPlot.xy)));
+  vec3 gN=vec3(0.);
+#if HQ
+  if(uWin.x<.9){ float ds=distance(uCam.xyz,vW),md=1.-smoothstep(24.,55.,ds); // під снігом цього не видно, тож не рахуємо
+    if(md>.01){
+      vec4 d1=texture(uNoise,pa*1.23+.2);
+      sand*=1.+md*((d1.g-.5)*.34+(n3.g-.5)*.26);sand=mix(sand,mix(C3(.74,.71,.65),C3(.47,.44,.40),d1.r)*(.74+.5*n3.g),smoothstep(.83,.88,d1.a)*.55*md);
+      moss*=1.+md*((d1.g-.5)*.7+(n3.g-.5)*.5);lawn*=1.+md*((d1.g-.5)*.6+(n3.g-.5)*.5);gN=vec3((d1.g-.5)*.6,0.,(d1.r-.5)*.4+(n3.g-.5)*.3)*md;
+#if FINE
+      vec4 d3=texture(uNoise,pb*.47+.37);sand=mix(sand,mix(C3(.76,.73,.68),C3(.50,.47,.43),d3.r)*(.74+.5*d1.g),smoothstep(.86,.90,d3.a)*smoothstep(.45,.6,n1.r)*.85*md);
+      // опала хвоя: короткі тонкі риски, купками, лише на лісовій підстилці
+      float l1=texture(uNoise,vec2(pa.x*.41,pa.y*1.63)).b,l2=texture(uNoise,vec2(pb.y*.38,pb.x*1.47)+.4).b,nd=max(smoothstep(.60,.76,l1),smoothstep(.62,.78,l2))*smoothstep(.35,.65,n2.r);
+      moss=mix(moss,mix(C3(.56,.40,.25),C3(.36,.24,.15),d1.r)*(.7+.6*n3.g),nd*.42*md*(1.-z));
+      float nr=1.-smoothstep(4.,13.,ds);if(nr>.01){vec4 d2=texture(uNoise,pb*5.3);sand*=1.+nr*(d2.g-.5)*.5;moss*=1.+nr*(d2.g-.5)*.6;lawn*=1.+nr*(d2.g-.5)*.6;gN+=vec3(d2.g-.5,0.,d2.r-.5)*.5*nr;}
+#endif
+    }
+  }
+#endif
   vec3 a=mix(moss,mix(sand,lawn,gr),z);
   float ao=1.,b=smoothstep(.17,.42,T_);
   for(int i=0;i<2;i++) if(uRect[i].z>0.) ao*=mix(1.,mix(.4,1.,smoothstep(-.2,2.4,rectD(uRect[i],p))),b);
-  vec3 N=normalize(vN+vec3((n2.g-.5)*.55+(n3.g-.5)*.4,0.,(n2.a-.5)*.25+(n3.r-.5)*.3)*mix(.8,1.,z)*(1.-.5*gr*z));
+  vec3 N=normalize(vN+vec3((n2.g-.5)*.55+(n3.g-.5)*.4,0.,(n2.a-.5)*.25+(n3.r-.5)*.3)*mix(.8,1.,z)*(1.-.5*gr*z)+gN*.8);
   float sg=0.;
   if(uWin.x>.002){ // сніг лягає плямами, потім суцільно; до тераси веде протоптана стежка
     float n=n1.r*.45+n2.g*.35+n0.r*.2,k=smoothstep(n*.8,n*.8+.2,uWin.x),d=distance(uCam.xyz,vW);
@@ -744,11 +770,11 @@ void main(){if(texture(uTuft,vU).a<.42) discard;}
 #else
 in vec3 vW; in vec3 vN; flat in vec2 vR; in float vS; out vec4 o;
 void main(){
-  vec4 t=texture(uTuft,vU);
-  float a=sat((t.a-.36)/max(fwidth(t.a),.1)+.5);
+  vec4 t=texture(uTuft,vU,FINE==1?-.9:HQ==1?-.4:0.);
+  float a=sat((t.a-.40)/max(fwidth(t.a),.1)+.5);
   if(a<.1) discard;
   float ao=length(vN);vec3 V=normalize(uCam.xyz-vW),N=normalize(vN/ao+(uRight.xyz*(vU.x-.5)+uUp.xyz*(vU.y-.5))*1.5);
-  vec3 al=mix(C3(.15,.215,.115),mix(C3(.37,.46,.22),C3(.46,.47,.235),t.g),t.r*t.r*.8+t.r*.2)*(.78+.4*vR.x);
+  vec3 al=mix(C3(.12,.18,.10),mix(C3(.37,.46,.22),C3(.47,.48,.235),t.g),t.r*t.r*.7+t.r*.36)*(.78+.4*vR.x);
   float nl=sat(dot(N,uSun.xyz)*.6+.4),tl=pow(max(dot(-V,uSun.xyz),0.),4.);
   if(uWin.x>.0){float s=smoothstep(.16,.62,N.y*.52+t.r*.62-.20+(vR.x-.5)*.34)*smoothstep(vR.x*.7,vR.x*.7+.3,uWin.x);al=mix(al,SNOWC*(.86+.14*t.r),s*.93);tl*=1.-.7*s;}
   vec3 amb=mix(uGnd.rgb*.6,uAmb.rgb,sat(N.y*.5+.55));

@@ -120,18 +120,15 @@ function noiseTexture(n = 256) {
   return { n, px };
 }
 
-/** Соснова гілка: два десятки пучків хвої. R: глибина, G: відтінок, A: форма. */
+/** Соснова гілка: віяла гострих голок. R: глибина, G: відтінок, A: форма. Голки клином: їх видно й здалеку, коли картинка зменшена. */
 function tuftTexture(n = 512) {
   const c = document.createElement('canvas'); c.width = c.height = n;
-  const g = c.getContext('2d', { willReadFrequently: true }), R = rng(12), B = 26; g.lineCap = 'round';
+  const g = c.getContext('2d', { willReadFrequently: true }), R = rng(12), B = 27;
   for (let b = 0; b < B; b++) {
-    const f = b / B, a0 = R() * 6.2832, rr = Math.sqrt(R()) * n * .35, bx = n / 2 + Math.cos(a0) * rr, by = n / 2 + Math.sin(a0) * rr, hue = R(), dir = Math.atan2(by - n / 2, bx - n / 2);
-    const N = 30 + R() * 16 | 0;
-    for (let i = 0; i < N; i++) {
-      const a = dir + (R() - .5) * 5.4, len = n * (.055 + R() * .06), ex = bx + Math.cos(a) * len, ey = by + Math.sin(a) * len - len * .12;
-      const v = 255 * clamp(.16 + f * .5 + R() * .3 + (n / 2 - by) / n * .3);
-      g.strokeStyle = `rgb(${v | 0},${255 * hue | 0},0)`; g.lineWidth = n * (.0034 + R() * .0026);
-      g.beginPath(); g.moveTo(bx, by); g.quadraticCurveTo((bx + ex) / 2 + (R() - .5) * 8, (by + ey) / 2 + (R() - .5) * 8, ex, ey); g.stroke();
+    const f = b / B, a0 = R() * 6.2832, rr = Math.sqrt(R()) * n * .33, bx = n / 2 + Math.cos(a0) * rr, by = n / 2 + Math.sin(a0) * rr * .92, hue = R(), dir = rr > n * .06 ? Math.atan2(by - n / 2, bx - n / 2) : -1.57, N = 13 + R() * 5 | 0;
+    for (const deep of [1, 0]) for (let i = 0; i < N; i++) { // спершу темна тінь віяла, поверх світлі голки
+      const a = dir + ((i + R() * .8) / N - .5) * 5.2, len = n * (.092 + R() * .066) * (deep ? 1.04 : 1), w = n * (.0066 + R() * .0034) * (deep ? 2.1 : 1), ex = bx + Math.cos(a) * len, ey = by + Math.sin(a) * len - len * .16, px = -Math.sin(a) * w, py = Math.cos(a) * w;
+      const v = clamp(.12 + f * .42 + R() * .42 + (n / 2 - by) / n * .36), hex = (k) => `rgb(${255 * clamp(v * k) | 0},${255 * hue | 0},0)`; if (deep) g.fillStyle = hex(.22); else { const q = g.createLinearGradient(bx, by, ex, ey); q.addColorStop(0, hex(.35)); q.addColorStop(.45, hex(1)); q.addColorStop(1, hex(1.35)); g.fillStyle = q; } g.beginPath(); g.moveTo(bx + px, by + py); g.quadraticCurveTo((bx + ex) / 2 + px * .9, (by + ey) / 2 + py * .9 - len * .05, ex, ey); g.quadraticCurveTo((bx + ex) / 2 - px * .9, (by + ey) / 2 - py * .9 - len * .05, bx - px, by - py); g.fill();
     }
   }
   const px = g.getImageData(0, 0, n, n).data, out = new Uint8Array(px.length);
@@ -600,7 +597,7 @@ export class World {
     bind(4, this.g1.t); pass('gauss', this.g3, (P) => gl.uniform2f(P.u('uD'), 1.5 / this.g3.w, 0));
     bind(4, this.g3.t); pass('gauss', this.g4, (P) => gl.uniform2f(P.u('uD'), 0, 1.5 / this.g3.h));
     bind(4, this.rs.t); if (q.ao) bind(5, this.a1.t); bind(6, this.g4.t);
-    pass('comp', null, (P) => gl.uniform4f(P.u('uK'), q.ao ? 1 - .30 * (s.eye || 0) : 0, glow, .5, .018));
+    pass('comp', null, (P) => gl.uniform4f(P.u('uK'), q.ao ? 1 - .30 * (s.eye || 0) : 0, glow, .5, q.grain ?? .018));
     bind(4, null); bind(5, this.tTop); bind(6, null);
   }
 }
