@@ -161,7 +161,7 @@ export class World {
     this.buildStatic(); this.props = new Props(this); this.sight = q.post ? null : new Sight(this); this.rooms = new RoomLight(this); this.env = new RoomEnv(this);
     const own = q.post ? LATER : LATER.filter((n) => !n.startsWith('gi')); this.spare = q.post ? null : LATER.filter((n) => n.startsWith('gi')).map((n) => [n, src[n]]);
     const job = (n) => ({ big: true, make: () => this.program(n, ...src[n]), ok() { w.P[n] = this.P; w.plug(this.P); if (!q.post) w.cold.push(n); } }), w = this;
-    this.core = own; this.todo = [...own.map(job), ...this.props.tasks(), ...SEASON.map(job)];
+    this.core = own; this.todo = [job('sign'), ...own.map(job), ...this.props.tasks(), ...SEASON.filter((n) => n !== 'sign').map(job)]; // вивіска перша: на майданчику її видно одразу
     // найважчі програми комп'ютер починає збирати разом із першими: поки видно картинку, ніхто не помітить
     if (q.post && !this.quiet()) for (let i = 0; i < 2; i++) { const j = this.todo.shift(); j.P = j.make(); this.fly.push(j); }
     this.time = 0; this.w = this.h = 0; this.cold = q.post ? [] : [...FIRST]; // що телефон ще жодного разу не малював

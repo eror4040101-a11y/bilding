@@ -8,7 +8,8 @@ import { makeClock } from './clock.js';
 import { FILM, filmCam, filmBurst, filmFar } from './film.js';
 import { LAYER } from './winter.js';
 import { drawPaper, makePdf } from './paper.js';
-import { readBrand, paintBrand, signArt, linkFor, clean, COLORS, OWN, AMBER } from './brand.js';
+import { report, stageAt } from './report.js';
+import { readBrand, paintBrand, signArt, linkFor, clean, readLogo, COLORS, OWN, AMBER } from './brand.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
@@ -573,7 +574,7 @@ function frame(now) {
   togglePlan(a.bottom, h); if (reel.on && m !== 'story' && !reel.el.paused) reel.el.pause();
   // розділ без 3D: саме час тихо доготувати те, що знадобиться калькулятору
   if (!m) { mode = m; if (live && S.live && !world.q.post && now - still.scroll > 350 && world.rich && world.rooms.ready) world.lights(false); return; }
-  const fresh = m !== mode;
+  const fresh = m !== mode; if (rep.hot) repCool();
   let cur = null;
   if (m === 'story') { if (fresh) { mode = 'x'; } cur = stepStory(dt); } else if (m === 'tour') { S.cam = tour.step(dt, now); S.T = tour.full ? 1 : PACK[cfg.pack].T; if (clock.step(dt)) active = now; hourOf(S.T); S.lift = tour.lift; S.clear = true; S.eye = tour.eye; S.glow = tour.mode === 'walk' ? .4 : 1 - .55 * tour.lift; } else stepCalc(dt, fresh);
   if (m === 'calc') S.eye = 0; else if (m === 'tour') { S.ex = 0; ex2 = 0; if (orb.ex) setLayers(0); }
@@ -733,7 +734,15 @@ function drawTagArt() {
 function drawSign() { try { drawTagArt(); world?.poster(signArt(brand, { area: cfg.area, floors: cfg.floors, weeks: weeksText(house.est.pack.full.weeks) })); dirty = true; } catch {} }
 function setBrand(b) { brand = { ...brand, ...b }; paintBrand(brand); drawSign(); $('#own-link').value = linkFor(brand); wake(); }
 $('#own-colors').innerHTML = COLORS.map(([c, n]) => `<label><input type="radio" name="kolir" value="${c}"${c === brand.color ? ' checked' : ''}><span style="--c:#${c}"><em class="sr">${n}</em></span></label>`).join('');
-$('#own').addEventListener('input', (e) => { if (e.target.id === 'own-name') setBrand({ name: clean(e.target.value) || OWN }); else if (e.target.name === 'kolir') setBrand({ color: e.target.value }); $('#own-after').hidden = brand.name === OWN && brand.color === AMBER; });
+$('#own').addEventListener('input', (e) => { if (e.target.id === 'own-name') setBrand({ name: clean(e.target.value) || OWN }); else if (e.target.name === 'kolir') setBrand({ color: e.target.value }); ownAfter(); });
+function ownAfter() { $('#own-after').hidden = brand.name === OWN && brand.color === AMBER && !brand.logo; for (const i of $$('#own-colors input')) i.checked = i.value === brand.color; }
+const logoNote = $('#own-logo-note'), logoSaid = logoNote.textContent;
+$('#own-logo').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const logo = await readLogo(f); setBrand({ logo, ...(logo.color && { color: logo.color }) }); logoNote.textContent = 'Готово: логотип уже в шапці, на вивісці та в кошторисі. Файл лишається у вашому браузері.'; $('#own-logo-text').textContent = 'Замінити логотип'; $('#own-logo-off').hidden = false; }
+  catch { logoNote.textContent = 'Цей файл не відкрився. Спробуйте PNG, JPG або SVG до 8 МБ.'; } ownAfter();
+});
+$('#own-logo-off').addEventListener('click', () => { setBrand({ logo: null, color: readBrand().color }); logoNote.textContent = logoSaid; $('#own-logo-text').textContent = 'Додати логотип'; $('#own-logo-off').hidden = true; ownAfter(); $('#own-logo').focus(); });
 $('#own-form').addEventListener('submit', (e) => { e.preventDefault(); seek('site', .3); });
 if (brand.name !== OWN) { $('#own-name').value = brand.name; $('#own-after').hidden = false; }
 setBrand({}); document.fonts?.ready.then(() => { if (live) drawSign(); });
@@ -745,12 +754,56 @@ $('#share').addEventListener('click', async (e) => {
   try { if (coarse && navigator.share) await navigator.share({ title: document.title, text: pickText, url: u.href }); else { await navigator.clipboard.writeText(u.href); say(e.target, 'Посилання скопійовано'); } } catch {}
 });
 
+// ---------------------------------------------------------------- лист щоп'ятниці: будь-який тиждень
+// Фото знімає та сама сцена, поки її полотна не видно за розділом. Немає 3D: лишається готове фото етапу.
+const rep = { el: $('#rep'), week: 8, hot: false, wait: 0, key: '', idle: 0, later: 0, tries: 0, shots: $$('#rep-photos figure') };
+function repPack() { const p = house.est.pack[cfg.pack]; return { p, last: p.weeks }; }
+/** Стан будівництва на кінець тижня. */
+function timeAt(week) { const [s, f] = stageAt(week, repPack().p.stages, house.est.weeks), [a, b] = ST[s]; return a + (b - a) * f; }
+function repText() {
+  const { p, last } = repPack(), T = timeAt(rep.week), paid = p.stages.reduce((sum, s) => sum + (T >= ST[s][1] - .0015 ? house.est.sum[s] : 0), 0);
+  const r = report({ week: rep.week, stages: p.stages, weeks: house.est.weeks, last, q: house.q, laid: laidAt(T, house.q.blocks), paid, total: p.total, sums: house.est.sum, pack: cfg.pack, uah, num, plural, weeksText });
+  $('#rep-week').textContent = rep.week; $('#rep-stage').textContent = r.stage; for (const k of ['done', 'next', 'plan', 'money']) $('#rep-' + k).textContent = r[k]; rep.el.setAttribute('aria-valuetext', `Тиждень ${rep.week}, ${r.stage}`);
+  rep.el.style.setProperty('--v', `${(rep.week - 1) / (last - 1) * 100}%`);
+}
+function repHouse() { const { last } = repPack(), was = +rep.el.max; rep.el.max = last; if (was !== last) rep.week = clamp(Math.round(rep.week * last / was), 1, last); rep.el.value = rep.week; $('#rep-last').textContent = last; $('#rep-area').textContent = `${cfg.area}\u00a0м²`; repText(); }
+const repSame = () => rep.week === 8 && brand.name === OWN && !brand.logo && sameHome() && cfg.pack === 'full' && trim.floor + trim.wall === 0;
+function repStill(i) { const im = rep.shots[0].querySelector('img'), [s] = stageAt(rep.week, repPack().p.stages, house.est.weeks), src = rep.week === 8 && sameHome() ? 'r1' : s; if (!im.src.endsWith(`/${src}.jpg`)) im.src = `img/scene/${src}.jpg`; $('#rep-photos').classList.toggle('is-one', !repSame()); }
+/** Три знімки: загальний, згори, зблизька або вже з кімнати. */
+function repShoot(all) {
+  if (!live || !S.live || !world.deep) { // сцена ще готується: стоїть готове фото етапу, а щойно зможемо, знімаємо своє
+    repStill(); clearTimeout(rep.later); if (!show.dead && rep.tries++ < 200) rep.later = setTimeout(() => { if (live && S.live && !mode && !world.deep) world.prep(S); repShoot(true); }, 90); return;
+  }
+  if (mode) return; clearTimeout(rep.later); const N = world.q.post ? 1200 : 900, T = timeAt(rep.week), was = [view.w, view.h], inside = T > ST.warm[1] + .004;
+  try {
+    if (!rep.hot) { rep.hot = true; rep.key = ''; } view.w = view.h = N; world.resize(N, N);
+    const base = { ...S, T, day: T > ST.roof[1] ? 1.5 : .8, night: 0, hour: 0, sunK: 0, win: 0, lift: 0, ex: 0, bare: 0, eye: 0, board: 0, glow: 1, clear: true, moving: false, calm: true, live: true, sharp: true }, fit = (az, el, box, k = 1) => { const f = fitHouse(az, el, 0, box); return { pos: add(f.o, f.dir, f.D * k), tgt: f.o, fov: f.fov, shift: [f.sx, f.sy] }; };
+    const cams = [() => fit(.68, .1, [-.9, .9, -.52, .5]), () => fit(.36, 1.02, [-.9, .9, -.9, .9])];
+    cams.push(inside ? () => frameCam(track(LEN), 0) : () => { const x = house.S / 2, z = house.L / 2, d = [.82, .1, .56]; return { pos: [x + d[0] * 9.5, 1.75, z + d[2] * 9.5], tgt: [x - 1.2, 1.7, z - 2.4], fov: 46, shift: [0, 0] }; });
+    rep.shots.forEach((fig, i) => {
+      if (i && !all) return; const c = fig.lastElementChild, w = N, h = i ? N : Math.round(N * 2 / 3), s = { ...base, cam: cams[i](), eye: i === 2 && inside ? 1 : 0 }; if (inside && i === 2) s.day = 1.62; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      world.prep(s); world.render(s); if (all) world.render(s); c.getContext('2d').drawImage(world.cv, 0, (N - h) / 2, w, h, 0, 0, w, h); fig.classList.add('is-on');
+    });
+    $('#rep-photos').classList.remove('is-one');
+  } catch (e) { console.warn(e); }
+  [view.w, view.h] = was;
+}
+/** Полотно знову потрібне головній сцені. */
+function repCool() { if (!rep.hot) return; rep.hot = false; clearTimeout(rep.idle); S.moving = false; size(); }
+function repDraw(all) {
+  if (!all) { if (rep.wait) return; rep.wait = requestAnimationFrame(() => { rep.wait = 0; repShoot(false); }); }
+  clearTimeout(rep.idle); rep.tries = 0; rep.idle = setTimeout(() => { repShoot(true); rep.idle = setTimeout(() => { if (!mode && world?.deep) repShoot(true); }, 600); }, all ? 0 : 140);
+}
+rep.el.addEventListener('input', () => { rep.week = +rep.el.value; repText(); repDraw(false); });
+new IntersectionObserver((e) => { if (!e.at(-1).isIntersecting) return; repHouse(); const key = `${pickText}|${brand.name}|${brand.color}|${!!brand.logo}|${rep.week}`; if (key === rep.key || (repSame() && !rep.shots[0].classList.contains('is-on'))) return; rep.key = key; repDraw(true); }, { rootMargin: '-80px 0px' }).observe($('#report'));
+new IntersectionObserver((e) => root.classList.toggle('in-report', e.at(-1).isIntersecting), { rootMargin: '-45% 0px -10%' }).observe($('#report'));
+
 // ---------------------------------------------------------------- кошторис у PDF
 /** Знімок дому з калькулятора: окремий кадр під розмір аркуша, екран цього не бачить. */
 async function houseShot() {
   if (live && S.live && !world.busy?.()) try {
     const was = [view.w, view.h, world.w, world.h], c = document.createElement('canvas'), W = c.width = 1654, H = c.height = 800; view.w = W; view.h = H;
-    const f = fitHouse(.52, .13, 0, [-.86, .86, -.80, .74]); world.resize(W, H); const s = { ...S, T: PACK[cfg.pack].T, lift: 0, ex: 0, bare: 0, moving: false, calm: true, cam: { pos: add(f.o, f.dir, f.D), tgt: f.o, fov: f.fov, shift: [f.sx, f.sy] } };
+    const f = fitHouse(.52, .13, 0, [-.86, .86, -.80, .74]); world.resize(W, H); const s = { ...S, T: PACK[cfg.pack].T, lift: 0, ex: 0, bare: 0, eye: 0, board: 0, moving: false, calm: true, cam: { pos: add(f.o, f.dir, f.D), tgt: f.o, fov: f.fov, shift: [f.sx, f.sy] } };
     if (mode !== 'calc') Object.assign(s, { day: 1.62, night: 0, win: 0, sunK: 0, glow: 1, clear: true }); world.render(s); world.render(s); c.getContext('2d').drawImage(world.cv, 0, 0); [view.w, view.h] = was; world.resize(was[2], was[3]); world.render(S); dirty = true; return c;
   } catch (e) { console.warn(e); size(); }
   return houseStill();
@@ -778,7 +831,7 @@ async function openPaper() {
 // у розділі про договір лежить той самий кошторис, зменшений: малюємо, коли до нього доходять, і щоразу як змінився дім чи назва
 let paperKey = '';
 async function thumb() {
-  const key = `${pickText}|${brand.name}|${brand.color}`; if (key === paperKey) return; paperKey = key; const s = await paperOf(houseStill), c = $('#deal-paper canvas'), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(s, 0, 0, c.width, c.height); $('#deal-paper').classList.add('is-on');
+  const key = `${pickText}|${brand.name}|${brand.color}|${!!brand.logo}`; if (key === paperKey) return; paperKey = key; const s = await paperOf(houseStill), c = $('#deal-paper canvas'), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(s, 0, 0, c.width, c.height); $('#deal-paper').classList.add('is-on');
 }
 new IntersectionObserver((e) => { if (e.at(-1).isIntersecting) spare(() => thumb().catch(console.warn)); }, { rootMargin: '500px 0px' }).observe($('#deal-paper'));
 for (const b of $$('[data-paper]')) b.addEventListener('click', () => { if (b.disabled) return; b.disabled = true; openPaper().catch(console.warn).finally(() => (b.disabled = false)); });

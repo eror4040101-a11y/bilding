@@ -1,6 +1,6 @@
 // Кошторис на аркуші А4: фото саме того дому, що в калькуляторі, обсяги, етапи й платежі.
 // Аркуш малюємо самі, а PDF збираємо без бібліотек: одна сторінка з одним зображенням.
-import { inkOn, OWN } from './brand.js';
+import { inkOn, OWN, drawMark, wide } from './brand.js';
 
 const W = 1654, H = 2339, M = 116, F = "'Finlandica Seven', 'Finlandica', 'Segoe UI', sans-serif", INK = '#15181b', MUTE = '#555c63', LINE = '#c6cccd';
 
@@ -12,8 +12,7 @@ export function drawPaper({ brand, shot, title, sub, facts, stages, volumes, not
   // фото
   const PH = 800; if (shot) { const k = Math.max(W / shot.width, PH / shot.height), sw = W / k, sh = PH / k; g.imageSmoothingQuality = 'high'; g.drawImage(shot, (shot.width - sw) / 2, (shot.height - sh) / 2, sw, sh, 0, 0, W, PH); } else { g.fillStyle = INK; g.fillRect(0, 0, W, PH); }
   const top = g.createLinearGradient(0, 0, 0, 260); top.addColorStop(0, 'rgba(8,12,18,.72)'); top.addColorStop(1, 'rgba(8,12,18,0)'); g.fillStyle = top; g.fillRect(0, 0, W, 260);
-  g.save(); g.translate(M - 6, 66); g.scale(2.5, 2.5); g.fillStyle = color; g.fill(new Path2D('M3 21V11l9-8 9 8v10h-6.4v-6.6H9.4V21z')); g.restore();
-  text(brand.name, M + 66, 114, 50, { w: 700, col: '#fff', max: 900 });
+  const mw = drawMark(g, brand, brand.logo ? M : M - 6, brand.logo ? 104 : 97, brand.logo ? 96 : 60, color, 620); if (!wide(brand)) text(brand.name, M + mw + (brand.logo ? 24 : 12), brand.logo ? 121 : 114, 50, { w: 700, col: '#fff', max: 760 });
   text('Попередній кошторис', W - M, 94, 32, { w: 600, col: '#fff', right: true }); text(new Date().toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' }), W - M, 134, 30, { col: 'rgba(255,255,255,.86)', right: true });
   // заголовок і три головні числа
   text(title, M, PH + 112, 84, { w: 700, max: W - 2 * M }); text(sub, M, PH + 168, 34, { col: MUTE, max: W - 2 * M });
