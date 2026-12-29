@@ -595,6 +595,8 @@ $('#own-copy').addEventListener('click', async (e) => { try { await navigator.cl
 if (shared) { trim.floor = +(shared[5] || 0); trim.wall = +(shared[6] || 0); for (const k of ['floor', 'wall']) { const i = $(`#trim input[name=${k}][value="${trim[k]}"]`); if (i) i.checked = true; } Object.assign(cfg, { area: clamp(+shared[1], 60, 300), floors: +shared[2], pack: shared[3], fac: shared[4] }); if (cfg.area < 100) cfg.floors = 1; house = makeHouse(cfg); T2 = PACK[cfg.pack].T; }
 
 // ---------------------------------------------------------------- старт
+// після оновлення сторінка починається спочатку, зі вступу, а не з місця, де її лишили
+if (!location.hash) { history.scrollRestoration = 'manual'; if (scrollY) scrollTo({ top: 0, behavior: 'instant' }); }
 buildLine(); fillNumbers(); fillCalc(); tone(); size(); stepStory(0); togglePlan(story.getBoundingClientRect().bottom, innerHeight);
 requestAnimationFrame(frame);
 requestAnimationFrame(() => setTimeout(() => { boot(new URLSearchParams(location.search).get('q')); setTimeout(() => spare(() => priceHomes()), 600); }, 30));
