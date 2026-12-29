@@ -753,22 +753,35 @@ async function houseShot() {
     const f = fitHouse(.52, .13, 0, [-.86, .86, -.80, .74]); world.resize(W, H); const s = { ...S, T: PACK[cfg.pack].T, lift: 0, ex: 0, bare: 0, moving: false, calm: true, cam: { pos: add(f.o, f.dir, f.D), tgt: f.o, fov: f.fov, shift: [f.sx, f.sy] } };
     if (mode !== 'calc') Object.assign(s, { day: 1.62, night: 0, win: 0, sunK: 0, glow: 1, clear: true }); world.render(s); world.render(s); c.getContext('2d').drawImage(world.cv, 0, 0); [view.w, view.h] = was; world.resize(was[2], was[3]); world.render(S); dirty = true; return c;
   } catch (e) { console.warn(e); size(); }
+  return houseStill();
+}
+/** Готове фото схожого дому: коли живої сцени ще немає. */
+async function houseStill() {
   const i = new Image(); i.src = `img/scene/${cfg.pack === 'box' ? 'roof' : cfg.pack === 'warm' ? 'warm' : 'h-' + (cfg.floors > 1 ? 'tower' : cfg.area > 200 ? 'manor' : cfg.area < 100 ? 'hut' : 'bir')}.jpg`; try { await i.decode(); return i; } catch { return null; }
 }
 const paperEl = $('#paper'); let paperFile = null;
-async function openPaper(btn) {
-  const p = house.est.pack[cfg.pack], q = house.q, box = cfg.pack === 'box', full = cfg.pack === 'full', shot = await houseShot(); try { await Promise.all([400, 600, 700].map((w) => document.fonts.load(`${w} 40px Finlandica`, 'Дім 142'))); } catch {}
+async function paperOf(take) {
+  const p = house.est.pack[cfg.pack], q = house.q, box = cfg.pack === 'box', full = cfg.pack === 'full', shot = await take(); try { await Promise.all([400, 600, 700].map((w) => document.fonts.load(`${w} 40px Finlandica`, 'Дім 142'))); } catch {}
   const title = `Дім ${cfg.area}\u00a0м², ${PACK[cfg.pack].name}`, sub = [FLOORS[cfg.floors], box ? '' : facText(cfg), `${num(house.S)} × ${num(house.L)}\u00a0м по осях${house.wing ? ' і крило' : ''}`].filter(Boolean).join(', ');
   const volumes = [['Плита', `${num(q.slab)}\u00a0м²`], ['Бетон', `${num(q.concrete)}\u00a0м³`], ['Газоблок', `${num(q.blocks)}\u00a0шт.`], ['Крокви', `${num(q.rafters)}\u00a0шт.`], ['Покрівля', `${num(q.roof)}\u00a0м²`]];
   if (!box) volumes.push(['Вікна й вітраж', `${num(q.glass)}\u00a0м²`], ['Фасад', `${num(q.fac + q.fac2)}\u00a0м²`]); if (full) volumes.push(['Кімнат', num(q.rooms)]);
-  const sheet = drawPaper({ brand, shot, title, sub, facts: [[uah(p.total), 'разом'], [weeksText(p.weeks), box || !full ? 'будівництва' : 'до ключів'], [`${num(p.m2)}\u00a0грн`, 'за квадратний метр']],
+  return Object.assign(drawPaper({ brand, shot, title, sub, facts: [[uah(p.total), 'разом'], [weeksText(p.weeks), box || !full ? 'будівництва' : 'до ключів'], [`${num(p.m2)}\u00a0грн`, 'за квадратний метр']],
     stages: p.stages.map((s) => ({ name: NAMES[s], when: rangeText(s), v: house.est.sum[s], sum: uah(house.est.sum[s]) })), volumes,
-    notes: ['Земля, меблі, благоустрій і зовнішні мережі в розрахунок не входять. Остаточну суму фіксуємо в договорі після виїзду на ділянку.', 'Це демонстрація: компанія вигадана або підставлена для прикладу, ціни умовні.'], link: location.host + location.pathname.replace(/index\.html$/, '') });
+    notes: ['Земля, меблі, благоустрій і зовнішні мережі в розрахунок не входять. Остаточну суму фіксуємо в договорі після виїзду на ділянку.', 'Це демонстрація: компанія вигадана або підставлена для прикладу, ціни умовні.'], link: location.host + location.pathname.replace(/index\.html$/, '') }), { heading: `${title}. ${brand.name}` });
+}
+async function openPaper() {
+  const sheet = await paperOf(houseShot);
   sheet.setAttribute('role', 'img'); sheet.setAttribute('aria-label', `Кошторис: ${pickText}`); $('#paper-page').replaceChildren(sheet); paperEl.showModal(); $('#paper-page').scrollTop = 0;
-  const name = `Кошторис, дім ${cfg.area} м².pdf`; paperFile = new File([await makePdf(sheet, `${title}. ${brand.name}`)], name, { type: 'application/pdf' });
+  const name = `Кошторис, дім ${cfg.area} м².pdf`; paperFile = new File([await makePdf(sheet, sheet.heading)], name, { type: 'application/pdf' });
   let can = false; try { can = coarse && navigator.canShare?.({ files: [paperFile] }); } catch {} $('#paper-send').hidden = !can;
 }
-for (const b of $$('[data-paper]')) b.addEventListener('click', () => { if (b.disabled) return; b.disabled = true; openPaper(b).catch(console.warn).finally(() => (b.disabled = false)); });
+// у розділі про договір лежить той самий кошторис, зменшений: малюємо, коли до нього доходять, і щоразу як змінився дім чи назва
+let paperKey = '';
+async function thumb() {
+  const key = `${pickText}|${brand.name}|${brand.color}`; if (key === paperKey) return; paperKey = key; const s = await paperOf(houseStill), c = $('#deal-paper canvas'), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(s, 0, 0, c.width, c.height); $('#deal-paper').classList.add('is-on');
+}
+new IntersectionObserver((e) => { if (e.at(-1).isIntersecting) spare(() => thumb().catch(console.warn)); }, { rootMargin: '500px 0px' }).observe($('#deal-paper'));
+for (const b of $$('[data-paper]')) b.addEventListener('click', () => { if (b.disabled) return; b.disabled = true; openPaper().catch(console.warn).finally(() => (b.disabled = false)); });
 $('#paper-close').addEventListener('click', () => paperEl.close()); paperEl.addEventListener('close', () => { $('#paper-page').textContent = ''; paperFile = null; });
 $('#paper-get').addEventListener('click', () => { if (!paperFile) return; const a = document.createElement('a'), u = URL.createObjectURL(paperFile); a.href = u; a.download = paperFile.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); say($('#paper-get'), 'Збережено'); });
 $('#paper-send').addEventListener('click', async () => { try { await navigator.share({ files: [paperFile], title: paperFile.name }); } catch {} });

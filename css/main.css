@@ -367,6 +367,10 @@ main, .foot { transition: opacity .35s; }
 .sheeta__page { overflow: auto; overscroll-behavior: contain; padding: 14px 14px 0; } .sheeta__page canvas { display: block; width: 100%; height: auto; border-radius: 4px; background: #fff; }
 .sheeta__go { display: flex; flex-wrap: wrap; gap: 10px; padding: 14px; } .sheeta__go .btn { flex: 1 1 auto; white-space: nowrap; } .btn--dim { background: #2a2f34; color: #fff; } @media (hover: hover) { .btn--dim:hover { background: #3a4148; } }
 @media (prefers-reduced-motion: reduce) { .sheeta[open] { animation: none; } }
+.deal__paper { position: relative; display: block; width: min(330px, 78%); margin-top: 38px; border-radius: 4px; background: #fff; box-shadow: 0 1px 2px rgba(14, 20, 27, .16), 0 18px 44px -14px rgba(14, 20, 27, .38); transition: transform .35s var(--ease), box-shadow .35s; }
+.deal__paper canvas { display: block; width: 100%; height: auto; border-radius: inherit; opacity: 0; transition: opacity .4s; } .deal__paper.is-on canvas { opacity: 1; }
+.deal__paper span { position: absolute; left: 14px; bottom: -18px; padding: 10px 16px; border-radius: 6px; background: var(--light); color: var(--on, var(--ink)); font-weight: 600; }
+@media (hover: hover) { .deal__paper:hover { transform: translateY(-6px); box-shadow: 0 1px 2px rgba(14, 20, 27, .16), 0 28px 54px -14px rgba(14, 20, 27, .46); } } @media (prefers-reduced-motion: reduce) { .deal__paper { transition: none; } }
 .doc::backdrop, .sheeta::backdrop { background: rgba(8, 12, 18, .7); }
 .doc h2 { font-size: 2rem; } .doc p { margin-top: 14px; } .doc form { margin-top: 22px; }
 
