@@ -7,6 +7,7 @@ import { makeTour } from './tour.js';
 import { makeClock } from './clock.js';
 import { FILM, filmCam, filmBurst, filmFar } from './film.js';
 import { LAYER } from './winter.js';
+import { drawPaper, makePdf } from './paper.js';
 import { readBrand, paintBrand, signArt, linkFor, clean, COLORS, OWN, AMBER } from './brand.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -492,7 +493,11 @@ for (const n of ['pointerdown', 'pointermove', 'wheel', 'dblclick', 'touchstart'
 for (const e of $$('.clock')) clock.mount(e);
 bareBtn.addEventListener('click', () => setBare(room.bare ? 0 : 1));
 for (const b of $$('[data-go]')) b.addEventListener('click', () => { tour.place(b.dataset.go === 'out' ? 'out' : +b.dataset.go); wake(); });
-for (const b of $$('[data-tour]')) b.addEventListener('click', () => openTour(b.dataset.tour, b));
+for (const b of $$('[data-tour]')) b.addEventListener('click', () => (live && S.live ? openTour(b.dataset.tour, b) : waitTour(b)));
+/** Натиснули «Походити по дому», а сцена ще вантажиться: кнопка каже про це, і двері відчиняються самі. */
+let door = null;
+function waitTour(b) { if (door || show.dead) return; door = { b, text: b.textContent, y: scrollY }; b.textContent = 'Відчиняємо двері'; b.classList.add('is-wait'); b.setAttribute('aria-busy', 'true'); ignite(); }
+function openDoor(ok) { if (!door) return; const { b, text, y } = door; door = null; b.textContent = text; b.classList.remove('is-wait'); b.removeAttribute('aria-busy'); if (!ok || Math.abs(scrollY - y) > innerHeight * .4) return; stopReel(); reel.hand = 0; openTour(b.dataset.tour, b); }
 const pill = $('#pill'), sceneEnds = [calc, $('#form')];
 function pillShow() { const h = innerHeight, c = sceneEnds[0].getBoundingClientRect(); pill.classList.toggle('is-on', live && story.getBoundingClientRect().bottom < h * .3 && !(c.top < h * .8 && c.bottom > h * .2) && sceneEnds[1].getBoundingClientRect().top > h * .7); }
 
@@ -603,7 +608,7 @@ function size() {
 }
 
 function fail() {
-  show.dead = true;
+  show.dead = true; root.classList.add('no-3d'); openDoor(false);
   live = false; leaveTour(); root.classList.remove('has-3d'); pillShow(); for (const c of $$('.scene')) c.hidden = true;
   $('.tools').hidden = true; $('.hint').hidden = true;
   pad.removeAttribute('tabindex'); pad.removeAttribute('role'); pad.removeAttribute('aria-label');
@@ -635,7 +640,7 @@ function boot(tier) {
     world = w; canvas = cv; view.kind = ''; view.hi = view.lo = 0; view.scale = tuned || Math.min(devicePixelRatio || 1, w.q.dpr); tuned = 0; pace.gaps = []; pace.skip = 30; pace.swap = false; pace.n = 0; pace.calm = !!old;
     live = true; drawSign(); root.classList.add('has-3d'); size(); wake(); pillShow();
     // перший показ кожного етапу для відеокарти найдорожчий: проганяємо їх, поки на екрані ще ролик чи картинка
-    const on = () => { if (!old && S.cam) try { for (const T of [.995, .9, .75, .45]) w.render({ ...S, T, win: 0 }); w.render(S); } catch {} S.live = true; pace.skip = 30; requestAnimationFrame(() => requestAnimationFrame(() => cv.classList.add('is-live'))); if (reel.on) { reel.hand = reel.t > OPEN ? 1 : 0; S.time = FILM.time + reel.el.currentTime; Object.assign(show, { v: 0, rest: 0 }); setTimeout(stopReel, 1000); } else if (!old && !reel.seen && !reduced && !show.go && scrollY < innerHeight * .5 && !shared && !location.hash && !tour.on) reel.live = 0; };
+    const on = () => { if (!old && S.cam) try { for (const T of [.995, .9, .75, .45]) w.render({ ...S, T, win: 0 }); w.render(S); } catch {} S.live = true; pace.skip = 30; requestAnimationFrame(() => requestAnimationFrame(() => cv.classList.add('is-live'))); setTimeout(() => openDoor(true), 350); if (reel.on) { reel.hand = reel.t > OPEN ? 1 : 0; S.time = FILM.time + reel.el.currentTime; Object.assign(show, { v: 0, rest: 0 }); setTimeout(stopReel, 1000); } else if (!old && !reel.seen && !reduced && !show.go && scrollY < innerHeight * .5 && !shared && !location.hash && !tour.on) reel.live = 0; };
     if (old) { on(); setTimeout(() => { was.remove(); old.dispose(); }, 1200); return; }
     // дім уже можна показати, меблі ще в роботі. Поки людина не гортає, лишаємо картинку: на ній усе вже на місці
     S.live = false; const t0 = performance.now(), reveal = () => { const wait = reelBusy(); if (wait || (!w.shown && scrollY < innerHeight * .5 && !tour.on && performance.now() - t0 < 9000)) requestAnimationFrame(reveal); else on(); };
@@ -739,6 +744,35 @@ $('#share').addEventListener('click', async (e) => {
   const u = new URL(linkFor(brand)); u.searchParams.set('dim', `${cfg.area}-${cfg.floors}-${cfg.pack}-${cfg.fac}${trim.floor + trim.wall ? `-${trim.floor}${trim.wall}` : ''}`); u.hash = 'calc';
   try { if (coarse && navigator.share) await navigator.share({ title: document.title, text: pickText, url: u.href }); else { await navigator.clipboard.writeText(u.href); say(e.target, 'Посилання скопійовано'); } } catch {}
 });
+
+// ---------------------------------------------------------------- кошторис у PDF
+/** Знімок дому з калькулятора: окремий кадр під розмір аркуша, екран цього не бачить. */
+async function houseShot() {
+  if (live && S.live && !world.busy?.()) try {
+    const was = [view.w, view.h, world.w, world.h], c = document.createElement('canvas'), W = c.width = 1654, H = c.height = 800; view.w = W; view.h = H;
+    const f = fitHouse(.52, .13, 0, [-.86, .86, -.80, .74]); world.resize(W, H); const s = { ...S, T: PACK[cfg.pack].T, lift: 0, ex: 0, bare: 0, moving: false, calm: true, cam: { pos: add(f.o, f.dir, f.D), tgt: f.o, fov: f.fov, shift: [f.sx, f.sy] } };
+    if (mode !== 'calc') Object.assign(s, { day: 1.62, night: 0, win: 0, sunK: 0, glow: 1, clear: true }); world.render(s); world.render(s); c.getContext('2d').drawImage(world.cv, 0, 0); [view.w, view.h] = was; world.resize(was[2], was[3]); world.render(S); dirty = true; return c;
+  } catch (e) { console.warn(e); size(); }
+  const i = new Image(); i.src = `img/scene/${cfg.pack === 'box' ? 'roof' : cfg.pack === 'warm' ? 'warm' : 'h-' + (cfg.floors > 1 ? 'tower' : cfg.area > 200 ? 'manor' : cfg.area < 100 ? 'hut' : 'bir')}.jpg`; try { await i.decode(); return i; } catch { return null; }
+}
+const paperEl = $('#paper'); let paperFile = null;
+async function openPaper(btn) {
+  const p = house.est.pack[cfg.pack], q = house.q, box = cfg.pack === 'box', full = cfg.pack === 'full', shot = await houseShot(); try { await Promise.all([400, 600, 700].map((w) => document.fonts.load(`${w} 40px Finlandica`, 'Дім 142'))); } catch {}
+  const title = `Дім ${cfg.area}\u00a0м², ${PACK[cfg.pack].name}`, sub = [FLOORS[cfg.floors], box ? '' : facText(cfg), `${num(house.S)} × ${num(house.L)}\u00a0м по осях${house.wing ? ' і крило' : ''}`].filter(Boolean).join(', ');
+  const volumes = [['Плита', `${num(q.slab)}\u00a0м²`], ['Бетон', `${num(q.concrete)}\u00a0м³`], ['Газоблок', `${num(q.blocks)}\u00a0шт.`], ['Крокви', `${num(q.rafters)}\u00a0шт.`], ['Покрівля', `${num(q.roof)}\u00a0м²`]];
+  if (!box) volumes.push(['Вікна й вітраж', `${num(q.glass)}\u00a0м²`], ['Фасад', `${num(q.fac + q.fac2)}\u00a0м²`]); if (full) volumes.push(['Кімнат', num(q.rooms)]);
+  const sheet = drawPaper({ brand, shot, title, sub, facts: [[uah(p.total), 'разом'], [weeksText(p.weeks), box || !full ? 'будівництва' : 'до ключів'], [`${num(p.m2)}\u00a0грн`, 'за квадратний метр']],
+    stages: p.stages.map((s) => ({ name: NAMES[s], when: rangeText(s), v: house.est.sum[s], sum: uah(house.est.sum[s]) })), volumes,
+    notes: ['Земля, меблі, благоустрій і зовнішні мережі в розрахунок не входять. Остаточну суму фіксуємо в договорі після виїзду на ділянку.', 'Це демонстрація: компанія вигадана або підставлена для прикладу, ціни умовні.'], link: location.host + location.pathname.replace(/index\.html$/, '') });
+  sheet.setAttribute('role', 'img'); sheet.setAttribute('aria-label', `Кошторис: ${pickText}`); $('#paper-page').replaceChildren(sheet); paperEl.showModal(); $('#paper-page').scrollTop = 0;
+  const name = `Кошторис, дім ${cfg.area} м².pdf`; paperFile = new File([await makePdf(sheet, `${title}. ${brand.name}`)], name, { type: 'application/pdf' });
+  let can = false; try { can = coarse && navigator.canShare?.({ files: [paperFile] }); } catch {} $('#paper-send').hidden = !can;
+}
+for (const b of $$('[data-paper]')) b.addEventListener('click', () => { if (b.disabled) return; b.disabled = true; openPaper(b).catch(console.warn).finally(() => (b.disabled = false)); });
+$('#paper-close').addEventListener('click', () => paperEl.close()); paperEl.addEventListener('close', () => { $('#paper-page').textContent = ''; paperFile = null; });
+$('#paper-get').addEventListener('click', () => { if (!paperFile) return; const a = document.createElement('a'), u = URL.createObjectURL(paperFile); a.href = u; a.download = paperFile.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); say($('#paper-get'), 'Збережено'); });
+$('#paper-send').addEventListener('click', async () => { try { await navigator.share({ files: [paperFile], title: paperFile.name }); } catch {} });
+
 $('#own-copy').addEventListener('click', async (e) => { try { await navigator.clipboard.writeText($('#own-link').value); say(e.target, 'Скопійовано'); } catch { $('#own-link').select(); } });
 if (shared) { trim.floor = +(shared[5] || 0); trim.wall = +(shared[6] || 0); for (const k of ['floor', 'wall']) { const i = $(`#trim input[name=${k}][value="${trim[k]}"]`); if (i) i.checked = true; } Object.assign(cfg, { area: clamp(+shared[1], 60, 300), floors: +shared[2], pack: shared[3], fac: shared[4] }); if (cfg.area < 100) cfg.floors = 1; house = makeHouse(cfg); T2 = PACK[cfg.pack].T; }
 
