@@ -136,6 +136,27 @@ function tuftTexture(n = 512) {
   return { n, px: out };
 }
 
+/** Далекий ліс: смуга сосен, що стикується сама із собою. R: світлість, G: стовбур, A: форма. Крони зібрані з тієї самої хвої. */
+function* paintWoods(tf, W = 2048) { // порціями, щоб сторінка не завмирала
+  const H = W / 4, R = rng(77), c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true });
+  const src = document.createElement('canvas'); src.width = src.height = tf.n; src.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(tf.px), tf.n, tf.n), 0, 0);
+  const stamps = [.42, .62, .82, 1.05].map((k) => { const s = document.createElement('canvas'), n = s.width = s.height = 96, q = s.getContext('2d', { willReadFrequently: true }); q.imageSmoothingQuality = 'high'; q.drawImage(src, 0, 0, n, n); const d = q.getImageData(0, 0, n, n); for (let i = 0; i < d.data.length; i += 4) { d.data[i] = Math.min(255, (40 + d.data[i] * .84) * k); d.data[i + 1] = 0; d.data[i + 2] = 0; } q.putImageData(d, 0, 0); return s; });
+  const stamp = (x, y, s, k, sq = .72) => { const t = stamps[Math.max(0, Math.min(3, Math.round(k * 3)))]; for (const o of [-W, 0, W]) if (x + o > -s && x + o < W + s) g.drawImage(t, x + o - s / 2, y - s * sq / 2, s, s * sq); };
+  const trunk = (x, y0, y1, w, lean, v) => { for (const o of [-W, 0, W]) { if (x + o < -40 || x + o > W + 40) continue; g.fillStyle = `rgb(${v},255,0)`; g.beginPath(); g.moveTo(x + o - w, y0); g.quadraticCurveTo(x + o - w * .8 + lean * .3, (y0 + y1) / 2, x + o + lean - w * .35, y1); g.lineTo(x + o + lean + w * .35, y1); g.quadraticCurveTo(x + o + w * .8 + lean * .3, (y0 + y1) / 2, x + o + w, y0); g.fill(); } };
+  const n = 34, trees = Array.from({ length: n }, (_, i) => ({ x: (i + R() * .9) / n * W, h: H * (.62 + .34 * R()), k: R(), d: R() })).sort((a, b) => a.d - b.d);
+  for (const { x, h, k } of trees) {
+    const lean = (R() - .5) * H * .05, w = H * (.0075 + .006 * R()), top = H - h, low = .50 + .14 * R(), side = R() < .5 ? -1 : 1; trunk(x, H, top + h * .06, w, lean, 60 + 110 * k | 0);
+    const m = 11 + R() * 7 | 0; for (let i = 0; i < m; i++) { const t = i / (m - 1), y = H - h * (low + (1 - low) * t), wide = H * (.115 * Math.pow(1 - t, .7) + .035) * (.7 + .6 * R()), at = x + lean * (.4 + .6 * t), s = i % 2 ? side : -side, cx = at + s * wide * (.25 + .75 * R()), lit = .2 + .5 * t + .3 * k;
+      if (t < .8) { g.strokeStyle = 'rgb(70,255,0)'; g.lineWidth = Math.max(1, w * .45); for (const o of [-W, 0, W]) { g.beginPath(); g.moveTo(at + o, y + H * .03); g.quadraticCurveTo((at + cx) / 2 + o, y + H * .012, cx + o, y); g.stroke(); } }
+      stamp(cx, y + H * .012, wide * 1.5, lit - .35, .62); stamp(cx + (R() - .5) * wide * .5, y - H * .008, wide * 1.25, lit, .6); if (R() < .6) stamp(at + (R() - .5) * wide * .6, y - H * .02, wide * 1.05, lit + .15, .7); }
+    stamp(x + lean, top + H * .03, H * .10, .5 + .5 * k, .9); yield;
+  }
+  // підлісок: молоді сосни й кущі закривають низ
+  for (let i = 0; i < 150; i++) { const x = R() * W, h = H * (.035 + .13 * R() * R() * R()), k = R(); for (let j = 0; j < 4; j++) stamp(x + (R() - .5) * h * .5, H - h * (.15 + .25 * j), h * (1.05 - .2 * j), .1 + .16 * j + .3 * k, .75); if (i % 8 === 7) yield; }
+  { const q = g.createLinearGradient(0, H * .955, 0, H); q.addColorStop(0, 'rgba(58,0,0,0)'); q.addColorStop(.6, 'rgba(58,0,0,1)'); q.addColorStop(1, 'rgba(58,0,0,1)'); g.fillStyle = q; g.fillRect(0, H * .955, W, H * .045); } // низ суцільний, щоб край не тягнувся смужками
+  return c;
+}
+
 const heightAt = (x, z) => {
   const r = Math.hypot(x - 4, z);
   return smooth(26, 52, r) * (Math.sin(x * .07 + 1.3) * Math.cos(z * .06) * .8 + Math.sin(x * .19 + z * .13) * .3) + smooth(55, 120, r) * 1.6 - .015;
@@ -188,12 +209,17 @@ export class World {
   }
   queueAll() { while (this.line.length) this.line.shift()(); }
   /** Чи готові програми, без яких дім не показати. */
+  /** Далекий ліс малюємо шматочками, поки чекаємо на програми. */
+  brush() {
+    const gl = this.gl, t = performance.now(); let r; do { r = this.paint.next(); } while (!r.done && performance.now() - t < 7); if (!r.done) return; this.paint = null;
+    gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.tWoods); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, r.value); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D);
+  }
   ready() {
-    if (this.ok) return true;
+    if (this.ok) return true; if (this.paint) this.brush();
     if (this.line.length) { if (!this.quiet()) this.queueAll(); else if (performance.now() - (this.lt || 0) > 90) { this.line.shift()(); this.lt = performance.now(); } return false; }
     for (const k in this.P) if (!this.P[k].u && !this.built(this.P[k])) return false;
     for (const k in this.P) if (!this.P[k].u) { this.plug(this.P[k]); if (this.quiet()) return false; }
-    return (this.ok = true);
+    return (this.ok = !this.paint);
   }
   /** Кімнатні програми й мікротекстури: по кілька за раз, щоб не забирати в телефона всі ядра. */
   later(big) {
@@ -246,6 +272,7 @@ export class World {
     const tf = tuftTexture(q.hq ? 512 : 256);
     this.tTuft = tex(2, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, tf.n, tf.n, 0, gl.RGBA, gl.UNSIGNED_BYTE, tf.px));
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.tWoods = tex(4, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); this.paint = paintWoods(tf, q.hq ? 2048 : 1024);
 
     // бруси
     const box = chamferBox();
@@ -538,7 +565,7 @@ export class World {
     }
     const snow = s.win > .12 && this.P.snow?.u && this.drift.n; if (snow) { this.use('snow'); gl.bindVertexArray(this.drift.vao); gl.drawElements(gl.TRIANGLES, this.drift.n, gl.UNSIGNED_SHORT, 0); }
     if (!lite) { this.use('grass'); gl.bindVertexArray(this.grass.vao); gl.drawElementsInstanced(gl.TRIANGLES, this.grass.n, gl.UNSIGNED_SHORT, 0, Math.round(this.grass.k * (q.post ? 1 : 1 - .6 * smooth(.3, 1, s.eye || 0)) * (s.win > .95 ? .45 : 1))); }
-    this.use('sky'); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    this.use('sky'); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.tWoods); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (a2c) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     this.use('tuft'); gl.bindVertexArray(this.tuft.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.tuft.k);
     if (a2c) gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);

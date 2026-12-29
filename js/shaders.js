@@ -544,7 +544,7 @@ const FULL_VS = `
 out vec2 vU;
 void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);vU=p*.5+.5;gl_Position=vec4(p,.99999,1.);}`;
 const SKY_FS = `
-in vec2 vU; out vec4 o;
+in vec2 vU; out vec4 o; uniform sampler2D uTex;
 void main(){
   vec4 w=uIVP*vec4(vU*2.-1.,1.,1.);vec3 d=normalize(w.xyz/w.w-uCam.xyz);
   vec3 c=skyCol(d);
@@ -561,10 +561,18 @@ void main(){
   if(uWin.x>.0){vec3 sw=SNOWC*(uAmb.rgb*.95+uSunC.rgb*.07);li=mix(li,sw,uWin.x*.62);dk=mix(dk,sw*.55,uWin.x*.34);}
   float in_=uGnd.w*(1.-NIGHT);if(in_>0.){float q=texture(uNoise,vec2(az*150.,d.y*24.)).g,q2=texture(uNoise,vec2(az*46.,d.y*9.+.4)).r,v=.42+.55*q*q+.75*smoothstep(.35,.75,q2)*(.3+.7*q);dk=mix(dk,(C3(.165,.235,.125)*(.16+uAmb.g*1.45)+uSunC.rgb*vec3(.003,.005,.0015))*v,in_);li=mix(li,li*(.35+.85*v),in_);}
   c=mix(c,mix(mix(dk*.7,li,.22),fc,.16),smoothstep(.21,.11,d.y+(texture(uNoise,vec2(az*9.,.31)).r-.5)*.06)*.94*in_);
-  vec2 w2=woods(az,d.y+.012,72.,420.,.15,.61);
-  c=mix(c,mix(mix(dk,li,w2.y*.6),fc,clamp(e2,.3,.93)*(1.-.62*in_)),w2.x);
-  vec2 w1=woods(az,d.y+.022,42.,230.,.215,.17);
-  c=mix(c,mix(mix(dk,li,w1.y*.8),fc,clamp(e1,.12,.9)*(1.-.35*in_)),w1.x);
+  // три ряди сосен, дальні тонуть у тумані; похідні рахуємо самі, бо азимут стрибає на північному шві
+  vec2 dx=vec2(dFdx(az),dFdx(d.y)),dy=vec2(dFdy(az),dFdy(d.y));dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
+  c=mix(c,mix(dk*.8,fc,clamp(e2,.3,.95)*(1.-.62*in_)),smoothstep(.085,.03,d.y)*.9);
+  vec3 bk=C3(.40,.255,.17)*(.12+uAmb.g*.95)+uSunC.rgb*.03;
+  for(int i=0;i<3;i++){
+    float r=i==0?11.:i==1?7.:5.,H=6.2831853/r*.25,el=d.y+(i==0?.010:i==1?.014:.020);if(el>H) continue;
+    vec2 k=vec2(r,-1./H);vec4 t=textureGrad(uTex,vec2(az*r+(i==0?.71:i==1?.37:0.),1.-max(el,0.)/H),dx*k,dy*k);t.rgb/=max(t.a,.02);
+    float e=1.-exp(-pow((i==0?185.:i==1?118.:74.)*uHor.w,1.5)),lt=t.r;
+    vec3 tr=mix(mix(dk*.75,li,lt*lt*.55+lt*.35),bk*(.45+.9*lt),t.g);
+    c=mix(c,mix(tr,fc,clamp(e,i==2?.08:.2,.94)*(1.-(i==0?.62:i==1?.5:.35)*in_)),smoothstep(.12,.62,t.a));
+  }
+  c=mix(c,fc,smoothstep(.075,-.01,d.y)*.42*(1.-in_)); // низовий туман
   o=vec4(tone(c),1.);
 }`;
 
