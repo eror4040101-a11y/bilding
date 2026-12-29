@@ -315,7 +315,7 @@ function stepStory(dt) {
   if (isStage) acts[s.id].classList.toggle('is-done', f >= .8);
   if (reel.on) drawTags(s, f); else playReel(s, dt);
   S.board = brand.name === OWN ? 0 : s.id === 'hero' ? reel.board : 0;
-  hud(s, dt);
+  hud(s, dt, f);
   return [s, f];
 }
 
@@ -355,11 +355,11 @@ function drawTags(s, f) {
 
 const liveEl = { blocks: $('[data-live=blocks]'), week: $('[data-live=week]'), word: $('[data-live=weekword]'), paid: $('[data-live=paid]') };
 const put = (e, v) => { if (e.textContent !== v) e.textContent = v; };
-function hud(s, dt) {
+function hud(s, dt, f) {
   const w = weeksAt(S.T), total = house.est.pack.full.weeks, lit = Math.floor(w + .5);
   put(liveEl.week, String(clamp(Math.ceil(w - .01), 1, total))); put(liveEl.word, `з\u00a0${total}`);
   if (s.id === 'walls') put(liveEl.blocks, num(laidAt(S.T, house.q.blocks)));
-  if (lit !== line.lit && !(s.id === 'rewind' && f > .25 && f < .8 && lit)) { // під час перемотки смужка гасне двома кроками, а не двадцятьма вісьмома line.cells.forEach((c, i) => c.classList.toggle('is-lit', i < lit)); line.lit = lit; }
+  if (lit !== line.lit && !(s.id === 'rewind' && f > .25 && f < .8 && lit)) { line.cells.forEach((c, i) => c.classList.toggle('is-lit', i < lit)); line.lit = lit; }
   const now = ST[s.id] ? s.id : S.T >= 1 ? 'keys' : '';
   if (now !== line.now) { line.btn.forEach((b) => { const y = b.dataset.jump === now; b.classList.toggle('is-now', y); y ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'); }); line.now = now; }
   const paid = paidAt(S.T);
