@@ -4,7 +4,7 @@
 import { SURF, SURF_GLSL, LAYERS, NMAT, MSTRIDE } from './surfaces.js';
 import { SPINE_STEP } from './art.js';
 import { giSources } from './light.js';
-import { SNOW_GLSL, SNOW_VS, SNOW_FS, FLAKE_VS, FLAKE_FS, SMOKE_VS, SMOKE_FS, SIGN_VS, SIGN_FS } from './winter.js';
+import { BURST, SNOW_GLSL, SNOW_VS, SNOW_FS, FLAKE_VS, FLAKE_FS, SMOKE_VS, SMOKE_FS, SIGN_VS, SIGN_FS } from './winter.js';
 
 export const FIELDS = [
   ['uVP', 4], ['uSVP', 4], ['uIVP', 4],
@@ -15,7 +15,7 @@ export const FIELDS = [
   // кімнатне світло: початок сітки й зсув від поверхні, розмір і сила; межі кімнати для відбиттів, її центр
   ['uGo', 1], ['uGs', 1], ['uE0', 1], ['uE1', 1], ['uEc', 1],
   ['uMir', 1], // площина дзеркала, у яке зараз видно
-  ['uWin', 1], ['uTopo', 1], // сніг на поверхнях, снігопад, підлога, стіни; карта висот згори
+  ['uWin', 1], ['uTopo', 1], ['uEx', 1], // сніг на поверхнях, снігопад, підлога, стіни; карта висот згори
 ];
 const MATS = new Set(['uVP', 'uSVP', 'uIVP']);
 const UBO = `layout(std140) uniform Frame {\n${FIELDS.map(([n, k]) => (MATS.has(n) ? `  mat4 ${n};` : k === 1 ? `  vec4 ${n};` : `  vec4 ${n}[${k}];`)).join('\n')}\n};`;
@@ -265,6 +265,7 @@ void main(){
   if(i4.w>0.){float x=clamp((T-i4.w)/.016,0.,1.);p.y+=x*x*1.8;s*=1.-x;vis*=step(x,.999);}
   if(grp>1.5&&grp<2.5){float l=uAnim.y;p.y+=l*l*6.5+l*rnd*1.2;s*=1.-smoothstep(.62,.98,l);vis*=step(l,.97);}
   if(vis<.001){gl_Position=vec4(2.,2.,2.,1.);return;}
+  p+=burst(i0.xyz,grp,int(i4.x+.5));
   float mn=min(s.x,min(s.y,s.z));
 #ifdef SHADOW
   float bev=0.;
@@ -399,7 +400,7 @@ void main(){
   else if(m==34){a=C3(.66,.71,.74)*(.9+.12*smoothstep(-.1,.1,vL.x*.6+vL.y));rough=.2;f0=.08;}
   else if(m==33){vec4 n=texture(uNoise,vW.zy*.9+vW.xy*.31);a=C3(.88,.87,.845)*(.95+.08*n.g);}
   // сніг лягає на все, що дивиться вгору й відкрите небу
-  float sn=0.;if(uWin.x>.002&&h.x<.5&&em<=0.){sn=cover(vW,N);if(m==21&&vW.y<.7) sn*=step(.3,N.y)*mix(.10+.5*smoothstep(.55,.8,nA.g),1.,smoothstep(.62,.95,abs(vW.x-.45)));else if(m==28) sn*=.35+.65*smoothstep(.35,.62,nA.r);
+  float sn=0.;if(uWin.x>.002&&h.x<.5&&em<=0.){sn=uEx.x>0.&&m!=6&&vW.y>.9?0.:cover(vW,N);if(m==21&&vW.y<.7) sn*=step(.3,N.y)*mix(.10+.5*smoothstep(.55,.8,nA.g),1.,smoothstep(.62,.95,abs(vW.x-.45)));else if(m==28) sn*=.35+.65*smoothstep(.35,.62,nA.r);
     a=mix(a,SNOWC*(.94+.1*nC.g),sn);rough=mix(rough,.85,sn);f0=mix(f0,.02,sn);refl*=1.-sn;N=normalize(mix(N,snowN(vW,vec3(0.,1.,0.)*.7+N*.5,1.),sn*.8));}
   // контакт із землею: унизу стін темніше
   float ao=1.;
@@ -409,6 +410,10 @@ void main(){
   c=lit(L,h,a,vW,N,V,rough,f0,ao,refl);
   if(em>0.) c=m==26?c+vec3(1.,.36,.08)*max(em,0.)*(.25+NIGHT):mix(c,vec3(1.,.66,.36)*2.5*(.45+.55*max(dot(N,V),0.)),NIGHT*.96);
   if(m==19) c+=a*.35*(uSunC.r*.25+.05);
+  }
+  if(uEx.x>0.&&NIGHT>.01&&vW.y>-.1){ // дах відлетів: світло кімнат підсвічує шари знизу
+    vec2 q=abs(vW.xz-uRect[0].xy)-uRect[0].zw;float y=max(vW.y-uV1[0].z,0.);vec3 al=m==6?vec3(.10):m==9||m==12?vec3(.55):m==8?vec3(.42,.34,.2):vec3(.44,.29,.17);
+    c+=al*LAMP*1.75*NIGHT*uEx.x*smoothstep(-.1,1.5,vW.y)*(vW.y>uV1[0].z?sat(-N.y*.85+.28)*exp(-y*.13)*smoothstep(1.6,-1.6,max(q.x,q.y)):.10*exp(-max(max(q.x,q.y),0.)*.5));
   }
   o=vec4(tone(applyFog(c,vW)),1.);
 }`;
@@ -428,6 +433,7 @@ void main(){ float gr=mod(i3.y,8.); // i0: місце й початок монт
   float e=1.-pow(1.-k,3.),sc=smoothstep(0.,.3,k),vis=step(1e-4,k);
   vec3 p=qr(i2,aP*i1.xyz)*sc+i0.xyz;p.y+=i3.x*(1.-e);
   if(gr>1.5&&gr<2.5){float l=uAnim.y;p.y+=l*l*6.5+l*.5;vis*=step(l,.97)*(1.-step(.9,l));}
+  if(gr>1.5&&gr<2.5) p+=burst(i0.xyz,2.,14);
   if(uUp.w>0.){float g=smoothstep(0.,.4,(1.-uUp.w)*1.4-fract(i3.w*7.3));p=mix(i0.xyz,p,g);vis*=step(.01,g);} // меблі щойно приготувались: кожна річ виростає на своєму місці
   if(uTopo.w>0.&&mod(i3.y,32.)>15.5){float g=1.-smoothstep(0.,.42,uTopo.w*1.42-fract(i3.w*5.7+i0.x*.13));p=mix(i0.xyz,p,g);vis*=step(.012,g);} // меблі прибирають: річ за річчю
   if(vis<.001){gl_Position=vec4(2.,2.,2.,1.);return;}
@@ -502,7 +508,7 @@ out vec3 vW; out vec3 vN; out float vK;
 void main(){
   float k=clamp((T_-aT.x)/.012,0.,1.);vK=k;
   if(aT.y>1.5&&aT.y<2.5) vK*=1.-uAnim.y;
-  vW=aP+aN*(1.-k)*1.2;vN=aN;
+  vW=aP+aN*(1.-k)*1.2+burst(aP,aT.y,11);vN=aN;
   gl_Position=vK<.01?vec4(2.,2.,2.,1.):uVP*vec4(vW,1.);
 }`;
 const GLASS_FS = `
@@ -803,7 +809,7 @@ void main(){
 const WALLS = `const vec3 WALLC[5]=vec3[5](vec3(1.),vec3(.99,.90,.77),vec3(.66,.74,.62),vec3(.83,.58,.44),vec3(.42,.47,.53));\n`;
 export function sources(q) {
   const SURFACE = 'float sq2(float x){return x*x;}\n' + SURF_GLSL, MB = '#define BIAS_K .35\n';
-  const H = HEAD(q), sh = '#define SHADOW\n', RD = 'float rectD(vec4 r,vec2 p){vec2 q=abs(p-r.xy)-r.zw;return length(max(q,0.))+min(max(q.x,q.y),0.);}\n' + WAY;
+  const H = HEAD(q) + BURST, sh = '#define SHADOW\n', RD = 'float rectD(vec4 r,vec2 p){vec2 q=abs(p-r.xy)-r.zw;return length(max(q,0.))+min(max(q.x,q.y),0.);}\n' + WAY;
   const EMPTY = 'void main(){}';
   const O = '#define OUT\n', GR = '#define TEXG(s,c,x,y) textureGrad(s,c,x,y)\n';
   return {

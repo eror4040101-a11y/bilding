@@ -57,6 +57,8 @@ ul, ol { list-style: none; padding: 0; }
 .stage { position: fixed; inset: 0; height: 100vh; height: 100lvh; z-index: 0; background: #14202b; overflow: hidden; }
 .still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .5s; }
 .still.is-on { opacity: 1; }
+.film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity .6s; pointer-events: none; }
+.film.is-off { opacity: 0; }
 .scene { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .9s; }
 .scene.is-live { opacity: 1; }
 .veil { position: absolute; inset: 0; opacity: var(--veil, 1); background: linear-gradient(80deg, rgba(8, 12, 18, .78) 4%, rgba(8, 12, 18, .5) 30%, rgba(8, 12, 18, 0) 58%); }
@@ -136,6 +138,13 @@ main { position: relative; z-index: 1; }
 @media (hover: hover) { .tool:not([aria-pressed=true]):hover { background: #2f353b; } }
 .hint { position: absolute; left: var(--gap); bottom: 122px; color: #fff; text-shadow: 0 1px 12px rgba(8, 12, 18, .8); pointer-events: none; transition: opacity .4s; }
 .hint.is-off { opacity: 0; }
+
+/* підписи шарів */
+.marks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; opacity: 0; }
+.mark { position: absolute; left: 0; top: 0; display: flex; align-items: center; height: 0; white-space: nowrap; }
+.mark i { flex: none; width: 34px; height: 1.5px; background: #fff; position: relative; opacity: .85; } .mark i::before { content: ''; position: absolute; left: -4px; top: -3.25px; width: 8px; height: 8px; border-radius: 50%; background: var(--light); }
+.mark b { padding: 4px 10px; border-radius: 5px; background: rgba(21, 24, 27, .88); color: #fff; font-weight: 500; font-size: .9375rem; }
+.mark--l { flex-direction: row-reverse; width: 0; } .mark--l i::before { left: auto; right: -4px; }
 
 /* година й сезон */
 .clock { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 6px 0 5px; border-radius: var(--r); background: rgba(21, 24, 27, .88); color: #fff; cursor: default; }
@@ -383,9 +392,10 @@ main, .foot { transition: opacity .35s; }
   .total { margin: 12px 0 10px; } .total__sum { font-size: 1.9rem; } .total__meta { margin-top: 4px; font-size: 1rem; }
   .panel__more { margin-top: 8px; } #watch { display: none; } .panel__more { justify-content: center; }
   .tools { left: 12px; top: 10px; bottom: auto; } .tool { min-height: 44px; padding: 0 15px; }
+  .mark i { width: 14px; } .mark b { padding: 2px 6px; font-size: .75rem; }
   .hint { left: 0; right: 0; bottom: 70px; text-align: center; }
   .calc__view .clock { left: 12px; right: 12px; bottom: 10px; width: auto; } .clock { gap: 9px; min-height: 48px; } .clock__play { width: 40px; height: 38px; } .clock__time { font-size: 1.125rem; } .clock__season button { padding: 0 9px; }
-  .tools { flex-wrap: wrap; right: 12px; }
+  .tools { gap: 7px; right: 12px; } .tools .tool { padding: 0 11px; font-size: .9rem; white-space: nowrap; }
   .pill { right: 12px; bottom: 12px; }
   .tour__close { right: 12px; top: 12px; } .tour__hint { left: 12px; right: 12px; top: 68px; max-width: none; } .tour__bar { left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); gap: 8px; } .tour__bar .tool { min-height: 46px; } .tour .clock { flex: 1 0 100%; }
   .trim { right: 0; bottom: calc(100% + 8px); padding: 12px; gap: 10px; } .tour__bar .tool { padding: 0 13px; } .trim label { flex: 1; width: auto; min-width: 0; font-size: .875rem; } .trim span { height: 40px; }

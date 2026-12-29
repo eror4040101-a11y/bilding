@@ -42,6 +42,23 @@ export function frost(d, w) {
   o.fog = d.fog * mix(1, mix(1.4, .8, clamp(L)), w); o.cloud = d.cloud + .2 * w; o.exp = d.exp * (1 - .26 * w * clamp(L)); return o;
 }
 
+// ---------------------------------------------------------------- розбір на шари
+/** На скільки метрів від'їжджає шар. Дах угору, стіни назовні; верхні шари рушають першими. */
+export const LAYER = { metal: 5.5, memb: 4.4, osb: 3.5, rafter: 2.6, ceil: 1.6, wool: 1.15, skin: 2.4, glass: 3.4 };
+export const BURST = `
+vec3 burst(vec3 c,float g,int m){
+  float e=uEx.x;vec3 o=vec3(0.);if(e<=0.) return o;
+  if(g>1.5&&g<2.5){float h=m==6||m==25?${LAYER.metal.toFixed(2)}:m==9?${LAYER.memb.toFixed(2)}:m==20?${LAYER.osb.toFixed(2)}:m==4?${LAYER.rafter.toFixed(2)}:m==2||m==3?0.:${LAYER.ceil.toFixed(2)},k=clamp(e*1.9-(1.-h/5.5)*.9,0.,1.);k=k*k*k*(k*(k*6.-15.)+10.);o.y=h*k;return o;}
+  if(g>2.5&&g<3.5&&m!=21&&c.y>.42){
+    vec4 r=uRect[0];if(uRect[1].z>0.){vec2 a=abs(c.xz-r.xy)-r.zw,b=abs(c.xz-uRect[1].xy)-uRect[1].zw;if(max(b.x,b.y)<max(a.x,a.y)) r=uRect[1];}
+    vec2 d=c.xz-r.xy,q=abs(d)-r.zw,n=q.x>q.y?vec2(sign(d.x),0.):vec2(0.,sign(d.y));bool win=m==11;
+    if(win&&c.z>uV2[0].x-.35&&abs(c.x-uRect[0].x)<uRect[0].z-.1) n=vec2(0.,1.);else if(max(q.x,q.y)<-.24&&!win) return o;
+    float h=win?${LAYER.glass.toFixed(2)}:m==8?${LAYER.wool.toFixed(2)}:${LAYER.skin.toFixed(2)},k=clamp(e*1.9-(1.-h/3.4)*.9,0.,1.);k=k*k*k*(k*(k*6.-15.)+10.);o.xz=n*h*k;
+  }
+  return o;
+}
+`;
+
 // ---------------------------------------------------------------- шейдери
 /** Спільне для всіх поверхонь: чи відкрите місце небу і скільки там снігу. */
 export const SNOW_GLSL = `
@@ -68,7 +85,7 @@ export const SNOW_VS = `
 layout(location=0) in vec4 aP; layout(location=1) in vec3 aO; layout(location=2) in vec3 aN; out vec3 vW; out vec3 vN; // aP.w: 1 дах, 0 тераса
 void main(){
   float g=smoothstep(.12,1.,uWin.x),vis=step(.12,uWin.x)*(aP.w>.5?step(.695,T_):step(.858,T_));vec3 p=aP.xyz+aO*g;
-  if(aP.w>.5){float l=uAnim.y;p.y+=l*l*6.5;vis*=step(l,.9);}
+  if(aP.w>.5){float l=uAnim.y;p.y+=l*l*6.5+burst(p,2.,6).y;vis*=step(l,.9);}
   vW=p;vN=mix(aP.w>.5?vec3(0.,1.,0.):vec3(0.,1.,0.),aN,g);gl_Position=vis<.5?vec4(2.,2.,2.,1.):uVP*vec4(p,1.);
 }`;
 export const SNOW_FS = `
@@ -116,13 +133,13 @@ void main(){float n=texture(uNoise,vU*.23+vC.a*3.).r,a=smoothstep(1.,.05,length(
 
 /** Вивіска: рівний прямокутник із малюнком. uB: місце й поворот, uC: розмір і частина малюнка. */
 export const SIGN_VS = `
-uniform vec4 uB,uC; out vec3 vW; out vec3 vN; out vec2 vU;
-void main(){vec2 k=vec2(gl_VertexID&1,gl_VertexID>>1);float c=cos(uB.w),s=sin(uB.w),x=(k.x-.5)*uC.x,g=smoothstep(.030,.042,T_)*(1.-smoothstep(.895,.905,T_));
-  vN=vec3(s,0.,c);vW=uB.xyz+vec3(x*c,(k.y-.5)*uC.y*g,-x*s)+vN*.036;vU=vec2(k.x,mix(uC.w,uC.z,k.y));gl_Position=g<.02?vec4(2.,2.,2.,1.):uVP*vec4(vW,1.);}`;
+uniform vec4 uB,uC; uniform vec4 uL; out vec3 vW; out vec3 vN; out vec2 vU; // uL: x своя висота появи (або -1), y світіння, z зсув уздовж щита
+void main(){vec2 k=vec2(gl_VertexID&1,gl_VertexID>>1);float c=cos(uB.w),s=sin(uB.w),x=(k.x-.5)*uC.x+uL.z,g=uL.x<0.?smoothstep(.030,.042,T_)*(1.-smoothstep(.895,.905,T_)):step(.02,uL.x);
+  vN=vec3(s,0.,c);vW=uB.xyz+vec3(x*c,(k.y-.5)*uC.y*g,-x*s)+vN*(.036+uL.w);if(uL.x>=0.) vW.y-=(1.-uL.x)*(1.-uL.x)*2.2;vU=vec2(k.x,mix(uC.w,uC.z,k.y));gl_Position=g<.02?vec4(2.,2.,2.,1.):uVP*vec4(vW,1.);}`;
 export const SIGN_FS = `
-in vec3 vW; in vec3 vN; in vec2 vU; out vec4 o; uniform sampler2D uTex;
-void main(){vec3 a=pow(texture(uTex,vU).rgb,vec3(2.2)),V=normalize(uCam.xyz-vW),N=normalize(vN);if(dot(N,V)<0.) a=vec3(.35);vec4 h=vec4(0.,99.,9.,9.);
-  o=vec4(tone(applyFog(lit(gather(vW,N,0.),h,a*.92,vW,N,V,.55,.04,1.,.12),vW)),1.);}`;
+in vec3 vW; in vec3 vN; in vec2 vU; out vec4 o; uniform sampler2D uTex; uniform vec4 uL;
+void main(){if(vW.y<.02) discard;vec3 a=pow(texture(uTex,vU).rgb,vec3(2.2)),V=normalize(uCam.xyz-vW),N=normalize(vN);if(dot(N,V)<0.) a=vec3(.35);vec4 h=vec4(0.,99.,9.,9.);
+  o=vec4(tone(applyFog(lit(gather(vW,N,0.),h,a*.92,vW,N,V,.55,.04,1.,.12)+a*uL.y*NIGHT,vW)),1.);}`;
 
 // ---------------------------------------------------------------- пласт снігу
 /** Сітка снігу для дому: x, y, z, до чого належить, зсув на повну товщину, нормаль. */

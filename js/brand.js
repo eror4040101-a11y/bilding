@@ -30,5 +30,5 @@ export function signArt({ name, color }, home) {
   let s = fit(name, 740, 150), w = g.measureText(name).width, x = (1024 - w - s * 1.1) / 2; mark(x - s * .06, 128 - s * .58, s * 1.06, on); g.fillStyle = on; g.fillText(name, x + s * 1.14, 136);
   g.fillStyle = '#f4f3ef'; g.fillRect(0, 256, 1024, 768); g.fillStyle = accent; g.fillRect(0, 256, 1024, 250); s = fit(name, 800, 132); mark(56, 381 - s * .56, s, on); g.fillStyle = on; g.fillText(name, 56 + s * 1.12, 389);
   g.fillStyle = '#15181b'; g.font = `700 118px ${F}`; g.fillText('Тут будується дім', 56, 612, 912); g.font = `500 74px ${F}`; g.fillStyle = '#555c63'; g.fillText(`${home.area} м², ${home.floors > 1 ? 'два поверхи' : 'один поверх'}`, 56, 730); g.fillText(`Від кілочків до ключів: ${home.weeks}`, 56, 826, 912);
-  g.fillStyle = '#c6cccd'; g.fillRect(56, 896, 912, 3); g.fillStyle = '#555c63'; g.font = `500 52px ${F}`; g.fillText('Приклад сайту, не справжній об\'єкт', 56, 954, 912); return c;
+  g.fillStyle = '#c6cccd'; g.fillRect(56, 896, 912, 3); g.fillStyle = '#555c63'; g.font = `500 52px ${F}`; g.fillText('Приклад сайту, не справжній об\'єкт', 56, 954, 912); g.fillStyle = '#15181b'; g.fillRect(0, 1006, 1024, 18); return c;
 }

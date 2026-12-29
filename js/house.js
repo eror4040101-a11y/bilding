@@ -503,7 +503,7 @@ export function makeHouse(opts = {}) {
     props: k.props, proxy: new Float32Array(k.h), proxyOwn: k.hm, windows: k.wins, lights: k.lights, spaces: k.spaces,
     boxes, core: seen.length, glass: new Float32Array(k.glass), count: k.d.length / 20, balls: new Float32Array(k.b),
     height: mv.ridge, stair: mv.stair || null, rooms: mv.rooms, wingRooms: mv.wing || [], zg: mv.zg, z1: mv.z1, Yt: mv.Yt, inner: mv.inner,
-    flue: k.flue, signs: k.signs, center: [(ex - S / 2) / 2, 0, 0], radius: Math.hypot((ex + S / 2) / 2, L / 2 + 1.4),
+    flue: k.flue, signs: k.signs, name: { p: [S / 2 + 4.3, 1.02, L / 2 + 4.4], yaw: .56, s: [2.6, .65], v: [0, .25] }, center: [(ex - S / 2) / 2, 0, 0], radius: Math.hypot((ex + S / 2) / 2, L / 2 + 1.4),
     plot: [(ex - S / 2) / 2, .6, (ex + S / 2) / 2 + 5.4, L / 2 + 5.6], y0: Y0,
   };
 }

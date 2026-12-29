@@ -149,8 +149,8 @@ const FIRST = ['box0', 'boxZ', 'boxS', 'sky', 'ground', 'grass', 'trunk', 'trunk
 const LATER = ['mesh', 'box', 'meshZ', 'meshS', 'decal', 'cell', 'giD', 'giB', 'giS', 'boxW', 'clear'], SEASON = ['sign', 'snow', 'flake', 'smoke'];
 
 export class World {
-  constructor(canvas, q) {
-    this.cv = canvas; this.q = q;
+  constructor(canvas, q, quiet) {
+    this.cv = canvas; this.q = q; this.quiet = quiet || (() => false); // quiet: на екрані йде ролик, відеокарту не займаємо
     const gl = this.gl = canvas.getContext('webgl2', LOOK(!q.post, q.keep));
     if (!gl) throw new Error('webgl2');
     this.half = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float');
@@ -160,13 +160,13 @@ export class World {
     this.ub = new Float32Array(o * 4);
     this.ubo = gl.createBuffer(); gl.bindBuffer(gl.UNIFORM_BUFFER, this.ubo); gl.bufferData(gl.UNIFORM_BUFFER, this.ub.byteLength, gl.DYNAMIC_DRAW); gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, this.ubo);
     this.P = {}; this.fly = []; this.deep = false; const src = sources(q);
-    for (const n of q.post ? [...FIRST, ...POST] : FIRST) this.P[n] = this.program(n, ...src[n]);
+    this.line = (q.post ? [...FIRST, ...POST] : [...FIRST]).map((n) => () => (this.P[n] = this.program(n, ...src[n]))); if (!this.quiet()) this.queueAll(); // під час ролика програми замовляємо по одній
     this.buildStatic(); this.props = new Props(this); this.sight = q.post ? null : new Sight(this); this.rooms = new RoomLight(this); this.env = new RoomEnv(this);
     const own = q.post ? LATER : LATER.filter((n) => !n.startsWith('gi')); this.spare = q.post ? null : LATER.filter((n) => n.startsWith('gi')).map((n) => [n, src[n]]);
     const job = (n) => ({ big: true, make: () => this.program(n, ...src[n]), ok() { w.P[n] = this.P; w.plug(this.P); if (!q.post) w.cold.push(n); } }), w = this;
     this.core = own; this.todo = [...own.map(job), ...this.props.tasks(), ...SEASON.map(job)];
     // найважчі програми комп'ютер починає збирати разом із першими: поки видно картинку, ніхто не помітить
-    if (q.post) for (let i = 0; i < 2; i++) { const j = this.todo.shift(); j.P = j.make(); this.fly.push(j); }
+    if (q.post && !this.quiet()) for (let i = 0; i < 2; i++) { const j = this.todo.shift(); j.P = j.make(); this.fly.push(j); }
     this.time = 0; this.w = this.h = 0; this.cold = q.post ? [] : [...FIRST]; // що телефон ще жодного разу не малював
     this.maxSamples = q.post ? Math.min(4, gl.getParameter(gl.MAX_SAMPLES)) : 0;
     this.a2c = q.post ? this.maxSamples > 1 : gl.getParameter(gl.SAMPLES) > 1;
@@ -189,16 +189,18 @@ export class World {
     const unit = { uNoise: 0, uShadow: 1, uTuft: 2, uDepth: 3, uTex: 4, uAO: 5, uGl: 6, uDet: 7, uArt: 8, uEnv: 9, uG0: 10, uG1: 11, uG2: 12, uG3: 13, uP0: 10, uP1: 11, uD0: 12, uD1: 13, uDec: 14, uVox: 15, uDat: 4, uRefl: 6, uTop: 5 };
     for (const n in unit) { const l = gl.getUniformLocation(P.p, n); if (l) gl.uniform1i(l, unit[n]); }
   }
+  queueAll() { while (this.line.length) this.line.shift()(); }
   /** Чи готові програми, без яких дім не показати. */
   ready() {
     if (this.ok) return true;
-    for (const k in this.P) if (!this.built(this.P[k])) return false;
-    for (const k in this.P) this.plug(this.P[k]);
+    if (this.line.length) { if (!this.quiet()) this.queueAll(); else if (performance.now() - (this.lt || 0) > 90) { this.line.shift()(); this.lt = performance.now(); } return false; }
+    for (const k in this.P) if (!this.P[k].u && !this.built(this.P[k])) return false;
+    for (const k in this.P) if (!this.P[k].u) { this.plug(this.P[k]); if (this.quiet()) return false; }
     return (this.ok = true);
   }
   /** Кімнатні програми й мікротекстури: по кілька за раз, щоб не забирати в телефона всі ядра. */
   later(big) {
-    if (this.deep || (big && !this.fly.some((j) => j.big) && !this.todo[0]?.big)) return; const t = performance.now();
+    if (this.deep || this.quiet() || (big && !this.fly.some((j) => j.big) && !this.todo[0]?.big)) return; const t = performance.now();
     for (;;) { const i = this.fly.findIndex((j) => (!big || j.big) && (!j.when || j.when()) && this.built(j.P)); if (i < 0) break; this.fly.splice(i, 1)[0].ok(); if (performance.now() - t > 5) break; }
     while (this.fly.length < (big ? 1 : this.q.fly) && this.todo.length && (!big || this.todo[0].big)) { const j = this.todo.shift(); j.P = j.make(); this.fly.push(j); }
     if (!this.fly.length && !this.todo.length) this.deep = true;
@@ -372,7 +374,7 @@ export class World {
     if (this.drift.of !== H) { this.drift.of = H; const m = snowMesh(H); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, this.drift.b); gl.bufferData(gl.ARRAY_BUFFER, m.v, gl.STATIC_DRAW); gl.bindVertexArray(this.drift.vao); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.drift.i); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.i, gl.STATIC_DRAW); gl.bindVertexArray(null); this.drift.n = m.i.length; }
     const k = [s.T, this.rich && this.props.ready, (s.bare || 0) === 1].join(); if (this.topKey === k) return; this.topKey = k;
     const keep = [u.slice(O.uSVP, O.uSVP + 16), u.slice(O.uAnim, O.uAnim + 4)], e = 1 / (2 * E);
-    u.fill(0, O.uSVP, O.uSVP + 16); u[O.uSVP] = e; u[O.uSVP + 9] = e; u[O.uSVP + 6] = -.05; u[O.uSVP + 12] = .5 - H.center[0] * e; u[O.uSVP + 13] = .5 - H.center[2] * e; u[O.uSVP + 14] = .9; u[O.uSVP + 15] = 1; u[O.uAnim + 1] = 0; this.sendUbo();
+    u.fill(0, O.uSVP, O.uSVP + 16); u[O.uSVP] = e; u[O.uSVP + 9] = e; u[O.uSVP + 6] = -.05; u[O.uSVP + 12] = .5 - H.center[0] * e; u[O.uSVP + 13] = .5 - H.center[2] * e; u[O.uSVP + 14] = .9; u[O.uSVP + 15] = 1; u[O.uAnim + 1] = 0; const ex = u[O.uEx]; u[O.uEx] = 0; this.sendUbo(); u[O.uEx] = ex;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fTop); gl.viewport(0, 0, this.topN, this.topN); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
     this.use('boxS'); gl.bindVertexArray(this.box.vao); gl.drawElementsInstanced(gl.TRIANGLES, this.box.flat, gl.UNSIGNED_SHORT, 0, s.T >= 1 ? H.core : this.box.n);
     if (this.rich && s.T > .9) { this.use('meshS'); this.props.drawShadow(); }
@@ -447,7 +449,7 @@ export class World {
     G.read(); if (G.ready && (q.post ? this.deep : this.rich)) G.fade = Math.min(1, G.fade + (early ? 1 : dt * 2.2));
   }
   /** Спільне для всіх проходів: момент будівництва, дах, ліс перед домом. */
-  common(s) { const u = this.ub, O = this.off, H = this.house; u.set([s.T, s.lift || 0, s.grow ?? smooth(.905, .985, s.T), smooth(.6, .68, s.T) * (1 - smooth(0, .5, s.lift || 0))], O.uAnim); u.set([s.calm ? 1 : 0, s.clear ? H.radius : 0, H.center[0], H.center[2]], O.uMisc); u[O.uCam + 3] = s.time; u.set([s.win || 0, s.win > 0 ? smooth(.02, .3, s.win) * (s.fall ?? 1) : 0, s.floor || 0, s.wall || 0], O.uWin); this.bare = u[O.uTopo + 3] = s.bare || 0; }
+  common(s) { const u = this.ub, O = this.off, H = this.house; u.set([s.T, s.lift || 0, s.grow ?? smooth(.905, .985, s.T), smooth(.6, .68, s.T) * (1 - smooth(0, .5, s.lift || 0)) * (1 - smooth(0, .5, s.ex || 0))], O.uAnim); u.set([s.calm ? 1 : 0, s.clear ? H.radius : 0, H.center[0], H.center[2]], O.uMisc); u[O.uCam + 3] = s.time; u.set([s.win || 0, s.win > 0 ? smooth(.02, .3, s.win) * (s.fall ?? 1) : 0, s.floor || 0, s.wall || 0], O.uWin); this.bare = u[O.uTopo + 3] = s.bare || 0; u[O.uEx] = s.ex || 0; }
 
   render(s) {
     const gl = this.gl, u = this.ub, O = this.off, H = this.house, q = this.q, G = this.rooms, dt = Math.min(.1, (performance.now() - (this.t1 || 0)) / 1000); this.t1 = performance.now(); this.common(s);
@@ -465,12 +467,12 @@ export class World {
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.CULL_FACE);
     if (s.win > 0) this.winter(s);
     // --- прохід тіней. Коли дім і сонце на місці, у карті рухається лише листя, тож щокадру її не перемальовуємо
-    const k = this.key, still = k && k[0] === s.T && k[1] === s.lift && k[2] === s.day && k[3] === H && k[4] === s.calm && k[5] === (s.sunK || 0) * 100 + (s.hour || 0) && k[6] === (s.win || 0) && k[7] === (s.bare || 0) && !(this.props.fresh && this.rich);
+    const k = this.key, still = k && k[0] === s.T && k[1] === s.lift && k[2] === s.day && k[3] === H && k[4] === s.calm && k[5] === (s.sunK || 0) * 100 + (s.hour || 0) && k[6] === (s.win || 0) && k[7] === (s.bare || 0) && k[8] === (s.ex || 0) && !(this.props.fresh && this.rich);
     this.turn = (this.turn || 0) + 1;
     // телефон у русі оновлює тіні через кадр, а з меблями раз на чотири; щойно рух спиниться, малює точно
     if (!still && !q.post && s.moving && k && k[3] === H && Math.abs(s.T - k[0]) < .02 && Math.abs(s.day - k[2]) < .08 && this.turn % (s.T > .9 ? 4 : 2)) u.set(this.svp, O.uSVP);
     else if (!still || (q.post && this.turn % 3 === 0)) {
-      this.key = [s.T, s.lift, s.day, H, s.calm, (s.sunK || 0) * 100 + (s.hour || 0), s.win || 0, s.bare || 0]; this.svp = svp;
+      this.key = [s.T, s.lift, s.day, H, s.calm, (s.sunK || 0) * 100 + (s.hour || 0), s.win || 0, s.bare || 0, s.ex || 0]; this.svp = svp;
       u.set([...LV.x, 0], O.uRight); u.set([...LV.y, 0], O.uUp); this.sendUbo();
       this.shadows(d.sun[0] > .2);
     }
@@ -518,7 +520,7 @@ export class World {
   scene(s, fb, w, h, eye, vp, fov, a2c, lite) {
     const gl = this.gl, P = this.props, q = this.q, H = this.house; gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
     // спершу дешевий прохід глибини для стін і меблів, і аж потім важкі шейдери там, де поверхню справді видно
-    const wing = this.house.wing, pre = lite !== true && (!wing || !!this.P.boxW?.u), rich = this.rich && s.T > .9, n = s.T >= 1 && !(s.lift > 0) ? this.house.core : this.box.n;
+    const wing = this.house.wing, pre = lite !== true && (!wing || !!this.P.boxW?.u), rich = this.rich && s.T > .9, n = s.T >= 1 && !(s.lift > 0) && !(s.ex > 0) ? this.house.core : this.box.n;
     const go = () => { if (!lite) gl.enable(gl.CULL_FACE); gl.bindVertexArray(this.box.vao); gl.drawElementsInstanced(gl.TRIANGLES, lite ? this.box.flat : this.box.all, gl.UNSIGNED_SHORT, 0, n); gl.disable(gl.CULL_FACE); };
     if (rich) {
       const R = (i, g) => { const v = [0, 1, 2, 3].map((k) => vp[k * 4 + 3] + g * vp[k * 4 + i]), l = Math.hypot(v[0], v[1], v[2]) || 1; return v.map((x) => x / l); };
@@ -532,7 +534,11 @@ export class World {
     if (rich) { gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.SRC_COLOR); gl.depthMask(false); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -2); this.use('decal'); P.drawDecals(this.sight && !lite ? this.sight.list : null, !q.post && !(s.eye > .02) && !(s.lift > 0)); gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.BLEND); gl.depthMask(true); }
     this.use('trunk'); gl.bindVertexArray(this.trunk.vao); gl.drawElementsInstanced(gl.TRIANGLES, this.trunk.n, gl.UNSIGNED_SHORT, 0, this.trunk.k);
     this.use('ground'); gl.bindVertexArray(this.ground.vao); gl.drawElements(gl.TRIANGLES, this.ground.n, gl.UNSIGNED_SHORT, 0);
-    if (!lite && this.tSign && s.T > .03 && s.T < .905 && this.P.sign?.u) { const Q = this.use('sign'); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.tSign); gl.bindVertexArray(this.empty); for (const b of H.signs) { gl.uniform4f(Q.u('uB'), ...b.p, b.yaw); gl.uniform4f(Q.u('uC'), ...b.s, ...b.v); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } gl.bindTexture(gl.TEXTURE_2D, null); }
+    if (!lite && this.tSign && s.T > .03 && s.T < .905 && this.P.sign?.u) { const Q = this.use('sign'); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.tSign); gl.bindVertexArray(this.empty); gl.uniform4f(Q.u('uL'), -1, 0, 0, 0); for (const b of H.signs) { gl.uniform4f(Q.u('uB'), ...b.p, b.yaw); gl.uniform4f(Q.u('uC'), ...b.s, ...b.v); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } gl.bindTexture(gl.TEXTURE_2D, null); }
+    if (!lite && this.tSign && s.board > .01 && s.T > .97 && this.P.sign?.u) { // вивіска компанії на снігу
+      const Q = this.use('sign'), b = H.name; gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.tSign); gl.bindVertexArray(this.empty); gl.uniform4f(Q.u('uB'), ...b.p, b.yaw);
+      const top = b.p[1] + b.s[1] * .4; for (const [w, h, v0, v1, x, l, y, d] of [[.07, top, .988, .994, -b.s[0] * .38, 0, top / 2, -.07], [.07, top, .988, .994, b.s[0] * .38, 0, top / 2, -.07], [b.s[0], b.s[1], ...b.v, 0, .42, b.p[1], 0]]) { gl.uniform4f(Q.u('uB'), b.p[0], y, b.p[2], b.yaw); gl.uniform4f(Q.u('uL'), s.board, l, x, d); gl.uniform4f(Q.u('uC'), w, h, v0, v1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } gl.bindTexture(gl.TEXTURE_2D, null);
+    }
     const snow = s.win > .12 && this.P.snow?.u && this.drift.n; if (snow) { this.use('snow'); gl.bindVertexArray(this.drift.vao); gl.drawElements(gl.TRIANGLES, this.drift.n, gl.UNSIGNED_SHORT, 0); }
     if (!lite) { this.use('grass'); gl.bindVertexArray(this.grass.vao); gl.drawElementsInstanced(gl.TRIANGLES, this.grass.n, gl.UNSIGNED_SHORT, 0, Math.round(this.grass.k * (q.post ? 1 : 1 - .6 * smooth(.3, 1, s.eye || 0)) * (s.win > .95 ? .45 : 1))); }
     this.use('sky'); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -546,7 +552,7 @@ export class World {
       gl.disable(gl.BLEND); gl.depthMask(true);
     }
     // дим із димаря й сніг у повітрі
-    const fl = H.flue, smoke = !lite && fl && s.T >= .999 && !(s.lift > .02) && this.P.smoke?.u ? smooth(.25, 1, s.night) * .55 + .6 * (s.win || 0) : 0, air = !lite && s.win > .02 && this.P.flake?.u;
+    const fl = H.flue, smoke = !lite && fl && s.T >= .999 && !(s.lift > .02) && !(s.ex > .02) && this.P.smoke?.u ? smooth(.25, 1, s.night) * .55 + .6 * (s.win || 0) : 0, air = !lite && s.win > .02 && this.P.flake?.u;
     if (smoke > .01 || air) {
       gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthMask(false); gl.bindVertexArray(this.empty);
       if (smoke > .01) { const Q = this.use('smoke'); gl.uniform4f(Q.u('uS'), ...fl, Math.min(1, smoke)); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 18); }
@@ -560,7 +566,7 @@ export class World {
     const gl = this.gl, n = this.q.shadow;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fShadow); gl.viewport(0, 0, n, n); gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
-    this.use('boxS'); gl.bindVertexArray(this.box.vao); gl.drawElementsInstanced(gl.TRIANGLES, this.box.flat, gl.UNSIGNED_SHORT, 0, this.key[0] >= 1 && !(this.key[1] > 0) ? this.house.core : this.box.n);
+    this.use('boxS'); gl.bindVertexArray(this.box.vao); gl.drawElementsInstanced(gl.TRIANGLES, this.box.flat, gl.UNSIGNED_SHORT, 0, this.key[0] >= 1 && !(this.key[1] > 0) && !(this.key[8] > 0) ? this.house.core : this.box.n);
     if (this.rich && this.key[0] > .9) { this.use('meshS'); this.props.drawShadow(); }
     if (trees) {
       this.use('trunkS'); gl.bindVertexArray(this.trunk.vao); gl.drawElementsInstanced(gl.TRIANGLES, this.trunk.n, gl.UNSIGNED_SHORT, 0, this.trunk.k);
