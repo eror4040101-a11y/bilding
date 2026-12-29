@@ -4,6 +4,7 @@
 import { SURF, SURF_GLSL, LAYERS, NMAT, MSTRIDE } from './surfaces.js';
 import { SPINE_STEP } from './art.js';
 import { giSources } from './light.js';
+import { SNOW_GLSL, SNOW_VS, SNOW_FS, FLAKE_VS, FLAKE_FS, SMOKE_VS, SMOKE_FS, SIGN_VS, SIGN_FS } from './winter.js';
 
 export const FIELDS = [
   ['uVP', 4], ['uSVP', 4], ['uIVP', 4],
@@ -14,6 +15,7 @@ export const FIELDS = [
   // кімнатне світло: початок сітки й зсув від поверхні, розмір і сила; межі кімнати для відбиттів, її центр
   ['uGo', 1], ['uGs', 1], ['uE0', 1], ['uE1', 1], ['uEc', 1],
   ['uMir', 1], // площина дзеркала, у яке зараз видно
+  ['uWin', 1], ['uTopo', 1], // сніг на поверхнях, снігопад, підлога, стіни; карта висот згори
 ];
 const MATS = new Set(['uVP', 'uSVP', 'uIVP']);
 const UBO = `layout(std140) uniform Frame {\n${FIELDS.map(([n, k]) => (MATS.has(n) ? `  mat4 ${n};` : k === 1 ? `  vec4 ${n};` : `  vec4 ${n}[${k}];`)).join('\n')}\n};`;
@@ -207,7 +209,7 @@ vec3 lit(Gi L,vec4 h,vec3 alb,vec3 P,vec3 N,vec3 V,float rough,float f0,float ao
   return c;
 }
 float rectD(vec4 r,vec2 p){vec2 q=abs(p-r.xy)-r.zw;return length(max(q,0.))+min(max(q.x,q.y),0.);}
-`;
+${SNOW_GLSL}`;
 
 const LITS = `
 // меблі й оздоблення: чесне блікування, ворс, просвічування
@@ -310,14 +312,15 @@ void main(){
     int id=m-40;vec2 q,dx,dy;float se=1.;vec3 tint=vec3(1.);
     vec2 wp=an.y>.5?vW.xz:an.x>.5?vW.zy:vW.xy;
     if(m==13||m==14){ // дуб: підлога дошками, стеля рейками, решта цілим полотном
-      id=${SURF.oak};float w=m==14?.12:.2,x=0.,z=0.,rn=r;bool fl=m==13&&vS.y<.052&&vS.z>2.;
-      if(fl||m==14){
+      id=${SURF.oak};float w=m==14?.12:.2,x=0.,z=0.,rn=r;bool fl=m==13&&vS.y<.052&&vS.z>2.;int kf=fl?int(uWin.z+.5):0;
+      if(kf==3){id=${SURF.tileF};q=vW.xz;dx=dFdx(q);dy=dFdy(q);}
+      else if(fl||m==14){if(kf==1) id=${SURF.walnut};else if(kf==2) id=${SURF.ash};
         if(fl){x=vW.x;z=vW.z;dx=dFdx(vW.xz);dy=dFdy(vW.xz);}else{x=vL.x+vS.x*.5;z=vL.z;dx=dFdx(vL.xz);dy=dFdy(vL.xz);}
         float cx=floor(x/w),jz=9.;rn=h11(cx*3.1+7.+(fl?0.:vM.y*37.));if(fl){float al=z+rn*7.,cz=floor(al/1.9);jz=abs(fract(al/1.9)-.5)*-1.9+.95;rn=h11(cz*1.7+cx*13.);}
         float d=min(w*.5-abs(fract(x/w)-.5)*w,jz);se=smoothstep(0.,.0016+length(vec2(dx.x,dy.x))*1.0,d);
         q=vec2(fract(x/w)*w+rn*3.7,z+rn*9.1);tint=(fl?vec3(1.02,1.01,.99):vec3(.88,.80,.71))*(.88+.24*h11(rn*91.));
       }else{vec2 a=vec2(g.y,g.x);q=a+vM.y*vec2(7.3,11.1);dx=dFdx(a);dy=dFdy(a);}
-    }else if(m==12){id=${SURF.plaster};q=wp;dx=dFdx(q);dy=dFdy(q);}
+    }else if(m==12){id=${SURF.plaster};q=wp;dx=dFdx(q);dy=dFdy(q);if(an.y<.5&&uWin.w>.5) tint=WALLC[int(uWin.w+.5)];}
     else{bool wall=id==${SURF.zellige}||id==${SURF.zelligeG}||id==${SURF.tileF}||id==${SURF.marble};q=wall?wp:vec2(g.y,g.x)+vM.y*vec2(7.3,11.1);dx=dFdx(q);dy=dFdy(q);}
     Sf s=surf(id,q,dx,dy,vW,N,V,tint,0.);s.a*=mix(.50,1.,se);s.cav*=mix(.6,1.,se);
     c=litS(L,h,s,vW,N,V,m==14||N.y<-.3?.86:1.);
@@ -395,9 +398,12 @@ void main(){
   else if(m==32){a=mix(C3(.25,.255,.26),C3(.15,.155,.16),grain*.7+r*.3)*mix(.5,1.,seam);rough=.62;refl=.14;}
   else if(m==34){a=C3(.66,.71,.74)*(.9+.12*smoothstep(-.1,.1,vL.x*.6+vL.y));rough=.2;f0=.08;}
   else if(m==33){vec4 n=texture(uNoise,vW.zy*.9+vW.xy*.31);a=C3(.88,.87,.845)*(.95+.08*n.g);}
+  // сніг лягає на все, що дивиться вгору й відкрите небу
+  float sn=0.;if(uWin.x>.002&&h.x<.5&&em<=0.){sn=cover(vW,N);if(m==21&&vW.y<.7) sn*=step(.3,N.y)*mix(.10+.5*smoothstep(.55,.8,nA.g),1.,smoothstep(.62,.95,abs(vW.x-.45)));else if(m==28) sn*=.35+.65*smoothstep(.35,.62,nA.r);
+    a=mix(a,SNOWC*(.94+.1*nC.g),sn);rough=mix(rough,.85,sn);f0=mix(f0,.02,sn);refl*=1.-sn;N=normalize(mix(N,snowN(vW,vec3(0.,1.,0.)*.7+N*.5,1.),sn*.8));}
   // контакт із землею: унизу стін темніше
   float ao=1.;
-  if(m!=19&&m!=18) ao=mix(.5,1.,smoothstep(-.1,1.,vW.y+max(N.y,0.)*2.));
+  if(m!=19&&m!=18) ao=mix(mix(.5,.82,uWin.x),1.,smoothstep(-.1,1.,vW.y+max(N.y,0.)*2.));
   // підшиття даху й ніші отримують менше неба
   if(N.y<-.3) ao*=.62;
   c=lit(L,h,a,vW,N,V,rough,f0,ao,refl);
@@ -455,7 +461,8 @@ void main(){
   float al=s.al;if(al<.999){al=sat((al-.5)/max(fwidth(al),.08)+.5);if(al<.35) discard;}
   if(dot(s.n,V)<0.&&s.trans<=0.) s.n=normalize(s.n-V*dot(s.n,V)*1.05);
   if(dot(G,V)<0.&&(s.trans>0.||s.al<.999)) G=-G;
-  vec4 h=inHouse(vW+G*.03);vec3 c=litS(gather(vW,G,h.x),h,s,vW,G,V,sat(vC.a));
+  vec4 h=inHouse(vW+G*.03);if(uWin.x>.002&&h.x<.3){float sn=cover(vW,G)*(1.-h.x*3.);s.a=mix(s.a,SNOWC,sn);s.metal*=1.-sn;s.rough=mix(s.rough,.85,sn);s.sheen*=1.-sn;s.cav=mix(s.cav,1.,sn);s.n=normalize(mix(s.n,snowN(vW,G,1.),sn));}
+  vec3 c=litS(gather(vW,G,h.x),h,s,vW,G,V,sat(vC.a));
   if(s.emit>0.){
     float on=max(NIGHT,vI.z*.85);
     if(id==${SURF.shade}) c+=s.a*vec3(1.,.70,.40)*s.emit*on*(.45+.75*exp(-sq2((vU.y-.42)*2.1)));
@@ -535,6 +542,7 @@ void main(){
   vec3 fc=fogC(normalize(vec3(d.x,0.,d.z)));
   float az=atan(-d.x,-d.z)/6.2831853+.5,e1=1.-exp(-pow(95.*uHor.w,1.5)),e2=1.-exp(-pow(190.*uHor.w,1.5));
   vec3 dk=C3(.13,.165,.12)*(.16+uAmb.g*1.45)+uSunC.rgb*.012,li=C3(.33,.39,.21)*(uAmb.g*1.1+uSunC.g*.1);
+  if(uWin.x>.0){vec3 sw=SNOWC*(uAmb.rgb*.95+uSunC.rgb*.07);li=mix(li,sw,uWin.x*.62);dk=mix(dk,sw*.55,uWin.x*.34);}
   float in_=uGnd.w*(1.-NIGHT);if(in_>0.){float q=texture(uNoise,vec2(az*150.,d.y*24.)).g,q2=texture(uNoise,vec2(az*46.,d.y*9.+.4)).r,v=.42+.55*q*q+.75*smoothstep(.35,.75,q2)*(.3+.7*q);dk=mix(dk,(C3(.165,.235,.125)*(.16+uAmb.g*1.45)+uSunC.rgb*vec3(.003,.005,.0015))*v,in_);li=mix(li,li*(.35+.85*v),in_);}
   c=mix(c,mix(mix(dk*.7,li,.22),fc,.16),smoothstep(.21,.11,d.y+(texture(uNoise,vec2(az*9.,.31)).r-.5)*.06)*.94*in_);
   vec2 w2=woods(az,d.y+.012,72.,420.,.15,.61);
@@ -548,7 +556,7 @@ void main(){
 
 const GROUND_VS = `
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; out vec3 vW; out vec3 vN;
-void main(){vW=aP;vN=aN;gl_Position=uVP*vec4(aP,1.);}`;
+void main(){vW=aP;vN=aN;if(uWin.x>.0){float k=1.;for(int i=2;i<6;i++) if(uRect[i].z>0.){vec2 q=abs(aP.xz-uRect[i].xy)-uRect[i].zw;k=min(k,smoothstep(-.1,.7,length(max(q,0.))+min(max(q.x,q.y),0.)));}vW.y+=uWin.x*.125*k;}gl_Position=uVP*vec4(vW,1.);}`;
 const LAWN = `
 vec3 lawnCol(vec2 p,vec4 n0,vec4 n1){
   float st=smoothstep(-.12,.12,sin(p.x*2.7+.6));
@@ -582,9 +590,23 @@ void main(){
   float ao=1.,b=smoothstep(.17,.42,T_);
   for(int i=0;i<2;i++) if(uRect[i].z>0.) ao*=mix(1.,mix(.4,1.,smoothstep(-.2,2.4,rectD(uRect[i],p))),b);
   vec3 N=normalize(vN+vec3((n2.g-.5)*.55+(n3.g-.5)*.4,0.,(n2.a-.5)*.25+(n3.r-.5)*.3)*mix(.8,1.,z)*(1.-.5*gr*z));
-  vec4 h=inHouse(vW+N*.09);vec3 c=applyFog(lit(gather(vW,N,h.x),h,a,vW,N,V,.95,.02,ao,0.),vW);
+  float sg=0.;
+  if(uWin.x>.002){ // сніг лягає плямами, потім суцільно; до тераси веде протоптана стежка
+    float n=n1.r*.45+n2.g*.35+n0.r*.2,k=smoothstep(n*.8,n*.8+.2,uWin.x),d=distance(uCam.xyz,vW);
+    vec4 m1=texture(uNoise,p*.083+.3),m2=texture(uNoise,p*.37+.1);vec3 sN=normalize(vN+vec3((m1.r-.5)*.34+(m2.r-.5)*.20+(n3.g-.5)*.10,0.,(m1.a-.5)*.05+(m2.g-.5)*.12+(n1.r-.5)*.22));
+    float z2=uRect[2].y+uRect[2].w,tz=p.y-z2,dent=0.;
+    if(tz>-.2&&tz<17.){float s=tz/.40,id=floor(s),zc=(id+.5)*.40,side=mod(id,2.)*2.-1.,xc=.5+zc*.42+sin(zc*.55)*.22;vec2 f=vec2(p.x-xc-side*.13,tz-zc);f=vec2(f.x*.9-f.y*.43,f.x*.43+f.y*.9);
+      float e=length(f/vec2(.062,.145)),aw=d*.014;dent=(1.-smoothstep(.72,1.1+aw,e))*k;float rim=smoothstep(.7,1.,e)*(1.-smoothstep(1.,1.75+aw,e))*k;sN=normalize(sN+vec3(f.x*9.,0.,f.y*4.)*rim*.55);
+      float tw=abs(p.x-(.5+tz*.42+sin(tz*.55)*.22));dent=max(dent,(1.-smoothstep(.1,.42,tw+(n2.g-.5)*.3))*.22*k);}
+    a=mix(a,SNOWC*(.95+.08*n3.g)*(1.-.30*dent),k);N=normalize(mix(N,sN,k));ao=mix(ao,mix(1.,ao,.55)*(1.-.35*dent),k);sg=k*(1.-dent);
+  }
+  vec4 h=inHouse(vW+N*.09);vec3 c=lit(gather(vW,N,h.x),h,a,vW,N,V,.95,.02,ao,0.);
+#if FINE
+  if(sg>.1) c+=(uSunC.rgb*shadow(vW,N,max(dot(N,uSun.xyz),0.))+uAmb.rgb*.25)*glint(vW,V,distance(uCam.xyz,vW))*sg*1.4;
+#endif
+  c=applyFog(c,vW);
   float far=smoothstep(30.,58.,length(p-uPlot.xy));
-  if(far>0.){float in_=uGnd.w*(1.-NIGHT);vec3 dk=mix(C3(.13,.165,.12)*(.16+uAmb.g*1.45)+uSunC.rgb*.012,C3(.20,.235,.13)*(.16+uAmb.g*1.45)*(.55+.6*n1.g),in_);c=mix(c,mix(dk,fogC(-V),clamp(1.-exp(-pow(95.*uHor.w,1.5)),.12,.9)*(1.-.35*in_)),far);}
+  if(far>0.){float in_=uGnd.w*(1.-NIGHT);vec3 dk=mix(C3(.13,.165,.12)*(.16+uAmb.g*1.45)+uSunC.rgb*.012,C3(.20,.235,.13)*(.16+uAmb.g*1.45)*(.55+.6*n1.g),in_);dk=mix(dk,SNOWC*(uAmb.rgb*.95+uSunC.rgb*.07),uWin.x*.7);c=mix(c,mix(dk,fogC(-V),clamp(1.-exp(-pow(95.*uHor.w,1.5)),.12,.9)*(1.-.35*in_)),far);}
   o=vec4(tone(c),1.);
 }`;
 
@@ -601,7 +623,7 @@ void main(){
   float gr=sd>.4?smoothstep(.4,2.4,sd)*.75:sat(uAnim.z*2.4-1.3*sat(1.+sd*.13)-.35*r);
   float keep=1.;
   for(int i=0;i<4;i++) if(uRect[i].z>0.&&rectD(uRect[i],b)<.22) keep=0.;
-  float s=iH.x*gr*keep;
+  float s=iH.x*gr*keep*(uWin.x>.0?mix(1.,r>.72?1.15:.35,uWin.x):1.);
   if(s<.03){gl_Position=vec4(2.,2.,2.,1.);return;}
   float cr=cos(iH.y),sr=sin(iH.y);
   vec2 ofs=vec2(aB.x*cr-aB.y*sr,aB.x*sr+aB.y*cr)*(.6+.6*s);
@@ -615,7 +637,7 @@ void main(){
   vec4 n0=textureLod(uNoise,b*.029,0.),n1=textureLod(uNoise,b*.16,0.);
   vec3 base=lawnCol(b,n0,n1);
   if(sd>.4) base=mix(base,C3(.44,.40,.21),.35+.4*r);
-  vec3 a=base*mix(.5,1.42,t*t*.4+t*.6)*(.8+.4*fract(r*7.+aD.w*3.));a=mix(a,a*vec3(1.25,1.12,.8),aD.w*t*.5);
+  vec3 a=base*mix(.5,1.42,t*t*.4+t*.6)*(.8+.4*fract(r*7.+aD.w*3.));a=mix(a,a*vec3(1.25,1.12,.8),aD.w*t*.5);if(uWin.x>.0) a=mix(a,mix(C3(.52,.46,.33),vec3(.72,.78,.86),t*t*.8),uWin.x*.85);
   vec3 V=normalize(uCam.xyz-vW);
   float nl=max(uSun.y*.75+.25,0.)*step(0.,uSun.y+.05),tl=pow(max(dot(-V,uSun.xyz),0.),3.)*t;
   float ao=mix(.5,1.,t);
@@ -676,6 +698,7 @@ void main(){
   vec4 pl=texture(uNoise,vec2(vT.z*.32+vT.y*5.,vW.y*.42));
   vec3 a=mix(lo,hi,smoothstep(.2,.5,vT.x+(n.r-.5)*.3))*(.5+.55*n2.g+.35*pl.a);a*=mix(1.,.72,smoothstep(.6,.4,vT.x)*smoothstep(.6,.3,pl.a));
   N=normalize(N+vec3((n2.r-.5),0.,(n2.g-.5))*.7);
+  if(uWin.x>.0){float s=smoothstep(.35,.95,dot(vN.xz,vec2(-.80,.60))*.75+(n.g-.5)*1.1+(n2.r-.5)*.5)*uWin.x*.7;a=mix(a,SNOWC*.8,s);}
   float ao=mix(.55,1.,smoothstep(0.,1.4,vW.y))*mix(1.,.55,smoothstep(.55,.9,vT.x));
   vec4 h=vec4(0.,99.,9.,9.);vec3 c=lit(gather(vW,N,0.),h,a,vW,N,V,.95,.02,ao,0.);
   o=vec4(tone(applyFog(c,vW)),1.);
@@ -720,6 +743,7 @@ void main(){
   float ao=length(vN);vec3 V=normalize(uCam.xyz-vW),N=normalize(vN/ao+(uRight.xyz*(vU.x-.5)+uUp.xyz*(vU.y-.5))*1.5);
   vec3 al=mix(C3(.15,.215,.115),mix(C3(.37,.46,.22),C3(.46,.47,.235),t.g),t.r*t.r*.8+t.r*.2)*(.78+.4*vR.x);
   float nl=sat(dot(N,uSun.xyz)*.6+.4),tl=pow(max(dot(-V,uSun.xyz),0.),4.);
+  if(uWin.x>.0){float s=smoothstep(.16,.62,N.y*.52+t.r*.62-.20+(vR.x-.5)*.34)*smoothstep(vR.x*.7,vR.x*.7+.3,uWin.x);al=mix(al,SNOWC*(.86+.14*t.r),s*.93);tl*=1.-.7*s;}
   vec3 amb=mix(uGnd.rgb*.6,uAmb.rgb,sat(N.y*.5+.55));
   vec3 c=al*(uSunC.rgb*(nl*.8+tl*.9)*mix(.2,1.,vS)*(.35+.65*ao)+amb*ao*(.4+.6*t.r));
   o=vec4(tone(applyFog(c,vW)),a);
@@ -774,6 +798,8 @@ void main(){
   o=vec4(c,1.);
 }`;
 
+// відтінки стін для вибору оздоблення
+const WALLS = `const vec3 WALLC[5]=vec3[5](vec3(1.),vec3(.99,.90,.77),vec3(.66,.74,.62),vec3(.83,.58,.44),vec3(.42,.47,.53));\n`;
 export function sources(q) {
   const SURFACE = 'float sq2(float x){return x*x;}\n' + SURF_GLSL, MB = '#define BIAS_K .35\n';
   const H = HEAD(q), sh = '#define SHADOW\n', RD = 'float rectD(vec4 r,vec2 p){vec2 q=abs(p-r.xy)-r.zw;return length(max(q,0.))+min(max(q.x,q.y),0.);}\n' + WAY;
@@ -781,7 +807,7 @@ export function sources(q) {
   const O = '#define OUT\n', GR = '#define TEXG(s,c,x,y) textureGrad(s,c,x,y)\n';
   return {
     box0: [H + BOX_VS, H + O + '#define LITE\n' + GR + LIGHT + SURFACE + BOX_FS],
-    box: [H + BOX_VS, H + GR + LIGHT + SURFACE + LITS + BOX_FS],
+    box: [H + BOX_VS, H + GR + LIGHT + SURFACE + LITS + WALLS + BOX_FS],
     boxZ: [H + BOX_VS, H + BOXZ_FS], boxW: [H + BOX_VS, H + '#define WING\n' + BOXZ_FS],
     mesh: [H + MESH_VS, H + MB + LIGHT + SURFACE + LITS + MESH_FS],
     meshZ: [H + '#define DEPTH\n' + MESH_VS, H + EMPTY],
@@ -803,5 +829,6 @@ export function sources(q) {
     bright: [H + FULL_VS, H + BRIGHT_FS],
     gauss: [H + FULL_VS, H + GAUSS_FS],
     comp: [H + FULL_VS, H + COMP_FS],
+    snow: [H + SNOW_VS, H + O + LIGHT + SNOW_FS], flake: [H + SPILL + FLAKE_VS, H + O + LIGHT + FLAKE_FS], smoke: [H + SMOKE_VS, H + O + LIGHT + SMOKE_FS], sign: [H + SIGN_VS, H + O + LIGHT + SIGN_FS],
   };
 }

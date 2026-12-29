@@ -4,6 +4,8 @@
 import { makeHouse, STAGES, ST, laidAt } from './house.js?v=1';
 import { World, pickQuality, TIERS } from './world.js?v=1';
 import { makeTour } from './tour.js';
+import { makeClock } from './clock.js';
+import { readBrand, paintBrand, signArt, linkFor, clean, COLORS, OWN, AMBER } from './brand.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
@@ -22,9 +24,11 @@ const FAC = { larch: 'фасад із модрини', graphite: 'графіто
 const FAC2 = { larch: 'модрина вгорі, графітова дошка внизу', graphite: 'графітова дошка вгорі, модрина внизу', white: 'біла штукатурка вгорі, графітова дошка внизу' };
 const facText = (h) => (h.floors > 1 ? FAC2 : FAC)[h.fac];
 const FLOORS = { 1: 'один поверх', 2: 'два поверхи' };
+const FLOOR_OF = ['дубова підлога', 'горіхова підлога', 'ясенева підлога', 'плитка на підлозі'], WALL_OF = ['білі стіни', 'вершкові стіни', 'шавлієві стіни', 'теракотові стіни', 'графітові стіни'];
 
 // ---------------------------------------------------------------- стан і цифри
-const cfg = { area: 142, floors: 1, pack: 'full', fac: 'larch' };
+const cfg = { area: 142, floors: 1, pack: 'full', fac: 'larch' }, trim = { floor: 0, wall: 0 };
+const shared = /^(\d{2,3})-([12])-(box|warm|full)-(larch|graphite|white)(?:-([0-3])([0-4]))?$/.exec(new URLSearchParams(location.search).get('dim') || '');
 let house = makeHouse(cfg), world = null, canvas = $('.scene'), live = false, dirty = true;
 
 const story = $('#start'), calc = $('#calc'), stage = $('#stage'), plan = $('#plan');
@@ -67,6 +71,7 @@ function fillNumbers() {
   $('[data-weeks-acc]').textContent = weeksText(full.weeks);
 }
 
+let pickText = '';
 function fillCalc() {
   const p = house.est.pack[cfg.pack], area = $('#area');
   area.value = cfg.area; area.style.setProperty('--v', `${(cfg.area - 60) / 2.4}%`);
@@ -77,8 +82,8 @@ function fillCalc() {
   for (const i of $$('input[name=fac]')) i.disabled = cfg.pack === 'box';
   $('#sum').textContent = uah(p.total);
   $('#meta').textContent = `${weeksText(p.weeks)}, ${num(house.S)} × ${num(house.L)}\u00a0м${house.wing ? ' і крило' : ''}, ${num(house.q.blocks)}\u00a0${plural(house.q.blocks, 'блок', 'блоки', 'блоків')}`;
-  const what = `${cfg.area}\u00a0м², ${FLOORS[cfg.floors]}, ${PACK[cfg.pack].name}${cfg.pack === 'box' ? '' : `, ${facText(cfg)}`}`;
-  $('#pick').textContent = `${what}. ${uah(p.total)}, ${weeksText(p.weeks)}.`;
+  const what = `${cfg.area}\u00a0м², ${FLOORS[cfg.floors]}, ${PACK[cfg.pack].name}${cfg.pack === 'box' ? '' : `, ${facText(cfg)}`}${cfg.pack === 'full' && trim.floor + trim.wall ? `, ${FLOOR_OF[trim.floor]}, ${WALL_OF[trim.wall]}` : ''}`;
+  $('#pick').textContent = pickText = `${what}. ${uah(p.total)}, ${weeksText(p.weeks)}.`;
 
   // графік оплати
   const words = { 4: 'Чотири етапи, чотири платежі', 5: 'П\'ять етапів, п\'ять платежів', 7: 'Сім етапів, сім платежів' };
@@ -102,7 +107,7 @@ function setConfig(patch) {
   if (cfg.area < 100) cfg.floors = 1;
   if (`${cfg.area}|${cfg.floors}|${cfg.fac}` !== before) {
     house = makeHouse(cfg); if (live) world.setHouse(house);
-    fillNumbers(); buildLine();
+    fillNumbers(); buildLine(); drawSign();
   }
   fillCalc(); dirty = true; wake();
 }
@@ -119,6 +124,7 @@ const SEG = [
   { id: 'warm', len: 120, day: [1.45, 1.95] },
   { id: 'inside', len: 110, day: [1.95, 2.25], night: [0, .4] },
   { id: 'keys', len: 85, day: [2.25, 3], night: [.4, 1] },
+  { id: 'winter', len: 170, T: [1, 1], day: [3, 3], night: [1, 1] },
   { id: 'enter', len: 140, T: [1, 1], day: [3, 3], night: [1, 1] },
 ];
 let at = 0;
@@ -144,7 +150,9 @@ const KEYS = [
   key('inside', .5, [6.4, 2.3, 24.2], [0, 2.7, 4], 34, .31),
   key('inside', 1, [7.6, 2.1, 24], [0, 2.7, 4], 34, .31),
   key('keys', 1, [13.6, 1.9, 26.6], [0, 3.3, 3], 33, .33),
-  key('enter', .38, [4.4, 1.85, 18.6], [0, 2, 6], 40, .08),
+  key('winter', .5, [10.4, 3.1, 28.4], [0, 3.2, 3], 33, .30),
+  key('winter', 1, [7.4, 2.1, 25.2], [0, 2.9, 4], 35, .24),
+  key('enter', .38, [4.2, 1.85, 18.6], [0, 2, 6], 40, .08),
   key('enter', .72, [.5, 1.75, 11.2], [-.1, 1.8, 3], 50, 0, 0, 1),
   key('enter', 1, [.5, 1.68, 7], [-1, 1.5, 0], 60, 0, 0, 1),
 ];
@@ -230,14 +238,31 @@ function stepStory(dt) {
   const [s, f] = segAt(sp), isStage = !!ST[s.id];
   const g = isStage ? clamp(f / .8) : s.id === 'rewind' ? smooth(.04, .96, f) : f;
   S.T = mix(s.T[0], s.T[1], g); S.day = mix(s.day[0], s.day[1], s.id === 'keys' ? smooth(0, .8, f) : g); S.night = mix(s.night[0], s.night[1], s.id === 'keys' ? smooth(.1, .8, f) : g); S.lift = 0;
+  S.win = s.id === 'winter' ? smooth(0, .62, f) : s.id === 'enter' ? 1 : 0; S.sunK = 0;
   S.clear = false; S.cam = frameCam(track(sp), sp > FLY.at ? FLY.D : 0); S.glow = s.id === 'enter' ? 1 - .72 * smooth(.5, .95, f) : 1; S.eye = s.id === 'enter' ? smooth(.5, .88, f) : 0; // заходимо: око звикає до кімнати
-  stage.style.setProperty('--veil', (s.id === 'hero' ? 1 : s.id === 'rewind' ? mix(1, narrow.matches ? .5 : .35, smooth(0, .4, f)) : s.id === 'enter' ? smooth(.55, .8, f) * .75 : narrow.matches ? .35 : 0).toFixed(3));
+  stage.style.setProperty('--veil', (s.id === 'hero' ? 1 : s.id === 'rewind' ? mix(1, narrow.matches ? .5 : .35, smooth(0, .4, f)) : s.id === 'enter' ? smooth(.55, .8, f) * .75 : s.id === 'winter' ? smooth(.25, .4, f) * .55 : narrow.matches ? .35 : 0).toFixed(3));
   // яка картка на екрані
-  const show = s.id === 'hero' ? (f < .7 ? 'hero' : '') : s.id === 'rewind' ? (f > .1 && f < .84 ? 'rewind' : '') : s.id === 'enter' ? (f > .6 ? 'enter' : '') : f > .03 && f < .975 ? s.id : '';
+  const show = s.id === 'winter' ? (f > .30 && f < .93 ? 'winter' : '') : s.id === 'hero' ? (f < .7 ? 'hero' : '') : s.id === 'rewind' ? (f > .1 && f < .84 ? 'rewind' : '') : s.id === 'enter' ? (f > .6 ? 'enter' : '') : f > .03 && f < .975 ? s.id : '';
   if (show !== on) { acts[on]?.classList.remove('is-on'); acts[show]?.classList.add('is-on'); on = show; }
   if (isStage) acts[s.id].classList.toggle('is-done', f >= .8);
+  if (intro.on || intro.k > 0) playIntro(s, dt);
   hud(s, dt);
   return [s, f];
+}
+
+// ---------------------------------------------------------------- вступ: дім складається сам, щойно сторінка відкрилась
+const intro = { on: false, k: 0, t: 0, done: false }, INTRO = { back: 1.15, build: 7.2, hold: .25 };
+const introOk = () => !intro.done && !reduced && scrollY < 5 && !tour.on && !shared && !location.hash;
+function startIntro(now) { if (!introOk()) return; intro.done = true; intro.on = true; intro.k = 1; intro.t = now ? INTRO.back : 0; intro.wait = 0; root.classList.add('is-intro'); }
+function playIntro(s, dt) {
+  if (intro.on && (scrollY > 4 || s.id !== 'hero')) { intro.on = false; root.classList.remove('is-intro'); } // людина почала гортати: м'яко віддаємо їй кермо
+  if (intro.on) { if (!world.rich && intro.t > INTRO.back + INTRO.hold + INTRO.build * .84 && intro.wait < 9) intro.wait += dt; else intro.t += dt; /* кімнати ще готуються: чекаємо перед вікнами */ if (intro.t > INTRO.back + INTRO.hold + INTRO.build) { intro.on = false; intro.k = 0; root.classList.remove('is-intro'); return; } } else { intro.k = Math.max(0, intro.k - dt / .55); if (!intro.k) return; }
+  const t = intro.t, a = INTRO.back, b = a + INTRO.hold; let T, day, night;
+  if (t < a) { const g = smooth(0, a, t); T = 1 - g; day = 3 * (1 - g); night = 1 - smooth(0, .35, g); }
+  else { const g = clamp((t - b) / INTRO.build), e = g < .5 ? g * 1.04 : 1 - (1 - g) * .96; T = clamp(e); day = 3 * smooth(.04, .97, g); night = smooth(.80, .97, g); }
+  const k = intro.k * intro.k * (3 - 2 * intro.k), w = Math.sin(Math.PI * clamp(t / (b + INTRO.build))) * k, c = S.cam;
+  S.T = mix(S.T, T, k); S.day = mix(S.day, day, k); S.night = mix(S.night, night, k);
+  S.cam = { ...c, pos: [c.pos[0] + 2.2 * w, c.pos[1] + 2.9 * w, c.pos[2] + 1.0 * w] }; active = performance.now();
 }
 
 const liveEl = { blocks: $('[data-live=blocks]'), week: $('[data-live=week]'), word: $('[data-live=weekword]'), paid: $('[data-live=paid]') };
@@ -271,15 +296,18 @@ function measure() {
   const x0 = v.left + W * .025, x1 = v.right - W * (small ? .025 : .004), y0 = v.top - p.top + (small ? 62 : 18), y1 = v.bottom - p.top - (small ? 34 : 84);
   calcBox[0] = x0 / W * 2 - 1; calcBox[1] = x1 / W * 2 - 1; calcBox[2] = 1 - y1 / H * 2; calcBox[3] = 1 - y0 / H * 2;
 }
-let T2 = 1, day2 = 1.62, night2 = 0;
+let T2 = 1;
+const clock = makeClock({ wake, reduced, onNight: () => { if (mode !== 'tour' && cfg.pack !== 'full') setConfig({ pack: 'full' }); } });
+/** Година з панелі керування переходить у світло сцени. */
+function hourOf(T) { S.day = clock.base; S.hour = clock.h; S.sunK = clock.k; S.win = clock.win; S.night = clock.night() * smooth(.9, .98, T); }
 function stepCalc(dt, fresh) {
   const goal = PACK[cfg.pack].T, near = (a, b, k) => (fresh || reduced ? b : a + (b - a) * (1 - Math.exp(-dt * k)));
   if (fresh) T2 = goal; else if (reduced) T2 = goal; else T2 += clamp(goal - T2, -.17 * dt, .17 * dt);
-  day2 = near(day2, orb.dusk ? 3 : 1.62, 2.6); night2 = near(night2, orb.dusk, 2.6);
+  if (fresh) { if (S.win > .5 || clock.base > 2) clock.preset(1.62, 0, 0, 9); } if (clock.step(dt)) active = performance.now();
   orb.az = near(orb.az, orb.taz, 9); orb.el = near(orb.el, orb.tel, 7);
   S.lift = near(S.lift, orb.lift, 3.2);
-  if (Math.abs(goal - T2) + Math.abs(day2 - (orb.dusk ? 3 : 1.62)) + Math.abs(orb.az - orb.taz) + Math.abs(orb.el - orb.tel) + Math.abs(S.lift - orb.lift) > .004) active = performance.now();
-  S.T = T2; S.day = day2; S.night = night2 * smooth(.9, .98, T2); S.clear = true;
+  if (Math.abs(goal - T2) + Math.abs(orb.az - orb.taz) + Math.abs(orb.el - orb.tel) + Math.abs(S.lift - orb.lift) > .004) active = performance.now();
+  S.T = T2; hourOf(T2); S.clear = true;
   const g = fitHouse(orb.az, orb.el, S.lift);
   orb.D = near(orb.D, g.D, 8); orb.sx = near(orb.sx, g.sx, 8); orb.sy = near(orb.sy, g.sy, 8); orb.fov = near(orb.fov, g.fov, 8);
   if (Math.abs(orb.D - g.D) > .02) active = performance.now();
@@ -299,9 +327,9 @@ function tourSay() {
   const out = tour.mode === 'orbit', f = tour.path ? tour.path.goal.f : tour.f, two = house.floors > 1 && tour.upstairs();
   for (const b of $$('[data-go]')) b.setAttribute('aria-pressed', b.dataset.go === 'out' ? out : !out && +b.dataset.go === f);
   $('[data-go="1"]').hidden = !two; $('[data-go="0"]').textContent = two ? '1 поверх' : 'Усередині';
-  const l = $('#tour-lift'), d = $('#tour-dusk'), full = tour.full || cfg.pack === 'full';
+  const l = $('#tour-lift'), full = tour.full || cfg.pack === 'full';
   l.hidden = !out; l.setAttribute('aria-pressed', !!tour.tlift); l.textContent = tour.tlift ? 'Повернути дах' : 'Зняти дах';
-  d.hidden = !full; d.setAttribute('aria-pressed', !!tour.dusk); d.textContent = tour.dusk ? 'Повернути день' : 'Увімкнути вечір';
+  $('#tour-clock').hidden = !full; $('#tour-trim').hidden = !full || out; if (out) openTrim(false);
 }
 let tourBack = null;
 function openTour(from, by) {
@@ -310,9 +338,9 @@ function openTour(from, by) {
   tourEl.hidden = false; root.classList.add('is-tour'); for (const e of [$('main'), $('footer'), $('#top'), plan]) e.inert = true;
   hintEl.textContent = coarse ? 'Ведіть пальцем, щоб роздивитись. Двома пальцями наближайте. Торкніться двічі там, куди хочете перейти.' : 'Тягніть мишкою, щоб роздивитись. Коліщатко наближає. Двічі клікніть там, куди хочете перейти.';
   hintEl.classList.remove('is-off');
-  if (from === 'story') tour.open({ cam: S.cam, inside: true, day: S.day, night: S.night, eye: S.eye });
-  else if (from === 'calc') tour.open({ cam: S.cam, az: orb.az, el: orb.el, day: day2, night: night2 });
-  else tour.open({ az: .6, el: .2, day: 1.62, night: 0 });
+  if (from === 'story') { clock.preset(3, 1, 1, 18); tour.open({ cam: S.cam, inside: true, day: S.day, night: S.night, eye: S.eye }); }
+  else if (from === 'calc') tour.open({ cam: S.cam, az: orb.az, el: orb.el, day: S.day, night: S.night });
+  else { clock.preset(1.62, 0, 0, 9); tour.open({ az: .6, el: .2, day: 1.62, night: 0 }); }
   if (from === 'calc') tour.place(0);
   history.pushState({ tour: 1 }, ''); tourEl.focus({ preventScroll: true }); wake();
 }
@@ -325,14 +353,20 @@ const leaveTour = () => { if (!tour.on) return; if (history.state?.tour) history
 addEventListener('popstate', endTour);
 $('#tour-close').addEventListener('click', leaveTour);
 $('#tour-lift').addEventListener('click', () => { tour.tlift = tour.tlift ? 0 : 1; if (tour.tlift) tour.tel = Math.max(tour.tel, .8); tourSay(); wake(); });
-$('#tour-dusk').addEventListener('click', () => { tour.dusk = tour.dusk ? 0 : 1; tourSay(); wake(); });
+// підлога й стіни
+const trimBox = $('#trim'), trimBtn = $('#tour-trim');
+function openTrim(v) { trimBox.hidden = !v; trimBtn.setAttribute('aria-expanded', !!v); trimBtn.classList.toggle('is-open', !!v); }
+trimBtn.addEventListener('click', () => { openTrim(trimBox.hidden); hintEl.classList.add('is-off'); });
+trimBox.addEventListener('change', (e) => { trim[e.target.name] = +e.target.value; fillCalc(); wake(); dirty = true; still.was = null; });
+for (const n of ['pointerdown', 'pointermove', 'wheel', 'dblclick', 'touchstart', 'keydown']) trimBox.addEventListener(n, (e) => { if (e.key !== 'Escape') e.stopPropagation(); }, { passive: true });
+for (const e of $$('.clock')) clock.mount(e);
 for (const b of $$('[data-go]')) b.addEventListener('click', () => { tour.place(b.dataset.go === 'out' ? 'out' : +b.dataset.go); wake(); });
 for (const b of $$('[data-tour]')) b.addEventListener('click', () => openTour(b.dataset.tour, b));
 const pill = $('#pill'), sceneEnds = [calc, $('#form')];
 function pillShow() { const h = innerHeight, c = sceneEnds[0].getBoundingClientRect(); pill.classList.toggle('is-on', live && story.getBoundingClientRect().bottom < h * .3 && !(c.top < h * .8 && c.bottom > h * .2) && sceneEnds[1].getBoundingClientRect().top > h * .7); }
 
 // ---------------------------------------------------------------- запасний варіант без 3D
-const PICS = { site: 'site', slab: 'slab', walls: 'walls', roof: 'roof', warm: 'warm', inside: 'inside', keys: 'hero', hero: 'hero', enter: 'enter' };
+const PICS = { site: 'site', slab: 'slab', walls: 'walls', roof: 'roof', warm: 'warm', inside: 'inside', keys: 'hero', hero: 'hero', winter: 'winter', enter: 'enter' };
 const stills = { now: 'hero', img: { hero: $('.still') } };
 function showStill(name) {
   if (name === stills.now) return;
@@ -375,17 +409,17 @@ for (const [n, v] of [['touchstart', true], ['touchend', false], ['touchcancel',
 const fine = () => Math.min(devicePixelRatio || 1, SHARP[world.q.tier]);
 /** На скільки пікселів зсунулась картинка за один кадр. Дрібніше за пів пікселя око не бачить, тож це вже спокій. */
 function drift(now) {
-  const c = S.cam, d = c.tgt.map((v, i) => v - c.pos[i]), D = Math.hypot(...d), v = { p: c.pos, d: d.map((x) => x / D), D, s: [c.fov * .02, ...c.shift, S.T * 3, S.lift, S.day, S.night, S.eye], t: now }, o = still.was; still.was = v; if (!o) return 99;
+  const c = S.cam, d = c.tgt.map((v, i) => v - c.pos[i]), D = Math.hypot(...d), v = { p: c.pos, d: d.map((x) => x / D), D, s: [c.fov * .02, ...c.shift, S.T * 3, S.lift, S.day, S.night, S.eye, (S.sunK || 0) * (S.hour || 0) * .5, S.win || 0], t: now }, o = still.was; still.was = v; if (!o) return 99;
   const far = (a, b) => Math.hypot(...a.map((x, i) => x - b[i])), px = view.h * fine() / (c.fov * Math.PI / 180);
   return ((far(v.p, o.p) / Math.max(D, 3) + far(v.d, o.d)) * px + far(v.s, o.s) * view.h * fine() * .5) * 16.7 / clamp(now - o.t, 8, 100);
 }
 function rest(now) {
   const slow = world.q.post ? false : drift(now) < (view.sharp ? 1.4 : .5);
-  const c = S.cam, key = slow ? still.key : [...c.pos, ...c.tgt, c.fov, ...c.shift, S.T, S.lift, S.day, S.night, S.eye].map((v) => v.toFixed(3)).join();
+  const c = S.cam, key = slow ? still.key : [...c.pos, ...c.tgt, c.fov, ...c.shift, S.T, S.lift, S.day, S.night, S.eye, S.sunK || 0, S.hour || 0, S.win || 0].map((v) => v.toFixed(3)).join();
   if (key !== still.key) { still.key = key; still.at = now; }
   // на телефоні між двома рухами пальця різкий кадр не починаємо: він дорогий і затримав би наступний рух
   const pc = world.q.post; S.rest = now - still.at; S.moving = !pc && S.rest < 140;
-  const on = S.live && (!world.busy() || (!pc && (S.T < .86 || world.rich))) && now - still.at > (pc ? 300 : still.finger ? 520 : 240) && fine() > view.scale * 1.06;
+  const on = S.live && (!world.busy() || (!pc && (S.T < .86 || world.rich))) && now - still.at > (pc ? 300 : still.finger ? 520 : 240) && fine() > view.scale * 1.06 && !(pace.heavy && S.win > .02);
   if (on !== view.sharp) { view.sharp = on; pace.skip = Math.max(pace.skip, 4); world.resize(view.w * (on ? fine() : view.scale), view.h * (on ? fine() : view.scale)); return true; }
   return false;
 }
@@ -400,20 +434,21 @@ function frame(now) {
   if (!m) { mode = m; if (live && S.live && !world.q.post && now - still.scroll > 350 && world.rich && world.rooms.ready) world.lights(false); return; }
   const fresh = m !== mode;
   let cur = null;
-  if (m === 'story') { if (fresh) { mode = 'x'; } cur = stepStory(dt); } else if (m === 'tour') { S.cam = tour.step(dt, now); S.T = tour.full ? 1 : PACK[cfg.pack].T; S.day = tour.day; S.night = tour.night * smooth(.9, .98, S.T); S.lift = tour.lift; S.clear = true; S.eye = tour.eye; S.glow = tour.mode === 'walk' ? .4 : 1 - .55 * tour.lift; } else stepCalc(dt, fresh);
+  if (m === 'story') { if (fresh) { mode = 'x'; } cur = stepStory(dt); } else if (m === 'tour') { S.cam = tour.step(dt, now); S.T = tour.full ? 1 : PACK[cfg.pack].T; if (clock.step(dt)) active = now; hourOf(S.T); S.lift = tour.lift; S.clear = true; S.eye = tour.eye; S.glow = tour.mode === 'walk' ? .4 : 1 - .55 * tour.lift; } else stepCalc(dt, fresh);
   if (m === 'calc') S.eye = 0;
+  S.floor = trim.floor; S.wall = trim.wall;
   mode = m;
   if (!live) { if (dt < .1 && pace.rest.length < 120) pace.rest.push(dt * 1000); drawStill(...(cur || [{ id: 'calc' }, 0])); return; }
-  S.near = tour.on; world.prep(S); if (!S.live) return; if (world.busy()) active = now;
+  S.near = tour.on; S.rush = intro.on; world.prep(S); if (!S.live) return; if (world.busy()) active = now;
   // поки все готувалось, темп міг просісти: коли готово, пробуємо повну роздільність іще раз
   else if (!pace.calm) { pace.calm = true; const full = world.fit || Math.min(devicePixelRatio || 1, world.q.dpr); if (view.scale < full) { view.scale = full; pace.n = 0; pace.gaps = []; size(); } }
   // коли нічого не рухається, вистачає тридцяти кадрів: лише вітер у кронах
-  const idle = now - active > 1800, swap = rest(now);
+  const snow = S.win > .02 && !reduced, idle = !snow && now - active > 1800, swap = rest(now); // поки падає сніг, сцена не засинає
   if (idle && now - lastDraw < 32 && !fresh && !swap) return;
   if (reduced && idle && !dirty && !fresh && !swap) return;
   // повний кадр дорогий: наступний починаємо, коли відеокарта впоралась із попереднім і трохи відпочила
   const pc = world.q.post, gone = now - lastDraw;
-  if (view.sharp && !swap) { const ms = world.cost(); if (!pc && ms > 60 && now - still.at > 700 && !world.busy()) { if (m === 'tour') tour.after(now); return; } if (ms === null || gone < (pc ? Math.max(idle ? 56 : 28, ms * (idle ? 2.4 : 1.7)) : Math.max(idle ? 70 : 40, ms * (idle ? 4 : 2)))) { if (m === 'tour') tour.after(now); return; } } // телефон у спокої відпочиває, щоб не грітись
+  if (view.sharp && !swap) { const ms = world.cost(); if (snow && !pc && ms > 38) pace.heavy = true; /* слабший телефон: хай краще сніг падає плавно */ if (!pc && ms > 60 && now - still.at > 700 && !world.busy()) { if (m === 'tour') tour.after(now); return; } if (ms === null || gone < (pc ? Math.max(idle ? 56 : 28, ms * (idle ? 2.4 : 1.7)) : Math.max(idle ? 70 : snow ? 30 : 40, ms * (idle ? 4 : snow ? 1.4 : 2)))) { if (m === 'tour') tour.after(now); return; } } // телефон у спокої відпочиває, щоб не грітись
   if (!pc && !fresh && !swap && gone < 10) return; // екран на 120 Гц: телефону досить шістдесяти кадрів
   const gap = now - lastDraw; lastDraw = now; dirty = false;
   if (idle || fresh || view.sharp || gap > 900) pace.skip = Math.max(pace.skip, 2); else keepPace(gap);
@@ -460,11 +495,12 @@ function boot(tier) {
     } catch (e) { console.warn(e); giveUp(); return; }
     if (pace.rest.length > 12) pace.vs = clamp(pick(pace.rest, .3), 6, 34);
     world = w; canvas = cv; view.scale = tuned || Math.min(devicePixelRatio || 1, w.q.dpr); tuned = 0; pace.gaps = []; pace.skip = 30; pace.swap = false; pace.n = 0; pace.calm = !!old;
-    live = true; root.classList.add('has-3d'); size(); wake(); pillShow();
-    const on = () => { S.live = true; pace.skip = 30; requestAnimationFrame(() => requestAnimationFrame(() => cv.classList.add('is-live'))); };
+    live = true; drawSign(); root.classList.add('has-3d'); size(); wake(); pillShow();
+    const on = () => { S.live = true; pace.skip = 30; requestAnimationFrame(() => requestAnimationFrame(() => cv.classList.add('is-live'))); if (!old) setTimeout(startIntro, 900); };
     if (old) { on(); setTimeout(() => { was.remove(); old.dispose(); }, 1200); return; }
     // дім уже можна показати, меблі ще в роботі. Поки людина не гортає, лишаємо картинку: на ній усе вже на місці
-    S.live = false; const t0 = performance.now(), show = () => { if (!w.shown && scrollY < 4 && !tour.on && performance.now() - t0 < 7000) requestAnimationFrame(show); else on(); }; show();
+    S.live = false; const t0 = performance.now(), show = () => { if (!w.shown && scrollY < 4 && !tour.on && performance.now() - t0 < 7000) requestAnimationFrame(show); else on(); };
+    if (w.q.post) { const go = () => { if (!introOk()) return on(); if (w.P.mesh?.u && w.P.box?.u || performance.now() - t0 > 9000) { on(); startIntro(true); } else requestAnimationFrame(go); }; go(); } else show(); // комп'ютер починає будувати одразу, а кімнати доготовує дорогою
     mode = ''; pad.tabIndex = 0; pad.setAttribute('role', 'application'); pad.setAttribute('aria-label', 'Модель дому. Стрілки обертають її.');
   };
   wait();
@@ -475,7 +511,7 @@ addEventListener('resize', () => { size(); wake(); });
 addEventListener('scroll', () => { still.scroll = performance.now(); wake(); tone(); pillShow(); }, { passive: true });
 if (matchMedia('(pointer: fine)').matches && !reduced) addEventListener('pointermove', (e) => { parallax.tx = e.clientX / innerWidth * 2 - 1; parallax.ty = e.clientY / innerHeight * 2 - 1; wake(); }, { passive: true });
 
-const top = $('#top'), TONES = [[story, 'scene'], [$('#deal'), 'light'], [calc, 'scene'], [$('#pay'), 'light'], [$('#projects'), 'light'], [$('#report'), 'light'], [$('#faq'), 'light'], [$('#form'), 'dark'], [$('#contacts'), 'dark']];
+const top = $('#top'), TONES = [[story, 'scene'], [$('#deal'), 'light'], [calc, 'scene'], [$('#pay'), 'light'], [$('#projects'), 'light'], [$('#report'), 'light'], [$('#faq'), 'light'], [$('#form'), 'dark'], [$('#own'), 'dark'], [$('#contacts'), 'dark']];
 function tone() { let t = 'scene'; for (const [e, v] of TONES) if (e.getBoundingClientRect().top <= 36) t = v; if (top.dataset.tone !== t) top.dataset.tone = t; }
 
 document.addEventListener('click', (e) => {
@@ -495,17 +531,15 @@ panel.addEventListener('input', (e) => {
   const t = e.target, patch = t.id === 'area' ? { area: +t.value } : { [t.name]: t.name === 'floors' ? +t.value : t.value };
   if (!queued) requestAnimationFrame(() => { const p = queued; queued = null; setConfig(p); });
   queued = { ...queued, ...patch };
-  if (patch.pack && patch.pack !== 'full') setDusk(0);
+  if (patch.pack && patch.pack !== 'full' && clock.night() > .3) clock.set(12);
 });
 const tabs = $$('[role=tab]');
 const pickTab = (t) => { tabs.forEach((x) => { const y = x === t; x.setAttribute('aria-selected', y); x.tabIndex = y ? 0 : -1; }); $$('.field').forEach((f) => f.classList.toggle('is-on', f.dataset.field === t.dataset.tab)); };
 tabs.forEach((t, i) => { t.tabIndex = i ? -1 : 0; t.addEventListener('click', () => pickTab(t)); t.addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { const n = tabs[(i + d + 3) % 3]; pickTab(n); n.focus(); } }); });
 
-const liftBtn = $('#lift'), duskBtn = $('#dusk');
+const liftBtn = $('#lift');
 function setLift(v) { orb.lift = v; if (v) { orb.keep = orb.tel; orb.tel = .92; } else if (liftBtn.getAttribute('aria-pressed') === 'true') orb.tel = orb.keep; liftBtn.setAttribute('aria-pressed', !!v); liftBtn.textContent = v ? 'Повернути дах' : 'Зняти дах'; wake(); }
-function setDusk(v) { orb.dusk = v; duskBtn.setAttribute('aria-pressed', !!v); duskBtn.textContent = v ? 'Повернути день' : 'Увімкнути вечір'; wake(); }
 liftBtn.addEventListener('click', () => setLift(orb.lift ? 0 : 1));
-duskBtn.addEventListener('click', () => { if (!orb.dusk && cfg.pack !== 'full') setConfig({ pack: 'full' }); setDusk(orb.dusk ? 0 : 1); });
 
 let drag = null;
 const turn = (dx, dy) => { orb.taz = clamp(orb.taz + dx, -.42, 1.5); orb.tel = clamp(orb.tel + dy, .03, orb.lift ? 1.25 : .75); wake(); };
@@ -536,9 +570,29 @@ const checks = [[who, () => mark(who, who.value.trim().length > 1)], [phone, () 
 for (const [e, test] of checks) e.addEventListener('input', () => { if (e.getAttribute('aria-invalid') === 'true') test(); });
 form.addEventListener('submit', (e) => {
   e.preventDefault(); const bad = checks.filter(([, test]) => !test()); if (bad.length) return bad[0][0].focus();
-  form.hidden = true; done.hidden = false; done.focus();
+  $('#got-name').textContent = who.value.trim(); $('#got-phone').textContent = phone.value.trim(); $('#got-pick').textContent = pickText; const m = $('#msg').value.trim(); $('#got-msg').textContent = m; $('#got-msg').hidden = !m;
+  $('#got-time').textContent = new Date().toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' }); form.hidden = true; done.hidden = false; done.focus({ preventScroll: innerWidth > 960 });
 });
 $('#again').addEventListener('click', () => { form.reset(); form.hidden = false; done.hidden = true; who.focus(); });
+
+// ---------------------------------------------------------------- назва й колір компанії
+let brand = readBrand();
+function drawSign() { try { world?.poster(signArt(brand, { area: cfg.area, floors: cfg.floors, weeks: weeksText(house.est.pack.full.weeks) })); dirty = true; } catch {} }
+function setBrand(b) { brand = { ...brand, ...b }; paintBrand(brand); drawSign(); $('#own-link').value = linkFor(brand); wake(); }
+$('#own-colors').innerHTML = COLORS.map(([c, n]) => `<label><input type="radio" name="kolir" value="${c}"${c === brand.color ? ' checked' : ''}><span style="--c:#${c}"><em class="sr">${n}</em></span></label>`).join('');
+$('#own').addEventListener('input', (e) => { if (e.target.id === 'own-name') setBrand({ name: clean(e.target.value) || OWN }); else if (e.target.name === 'kolir') setBrand({ color: e.target.value }); $('#own-after').hidden = brand.name === OWN && brand.color === AMBER; });
+$('#own-form').addEventListener('submit', (e) => { e.preventDefault(); jump('site', .8); });
+if (brand.name !== OWN) { $('#own-name').value = brand.name; $('#own-after').hidden = false; }
+setBrand({}); document.fonts?.ready.then(() => { if (live) drawSign(); });
+
+// посилання на свій дім
+const say = (e, t) => { const was = e.textContent; e.textContent = t; setTimeout(() => (e.textContent = was), 2200); };
+$('#share').addEventListener('click', async (e) => {
+  const u = new URL(linkFor(brand)); u.searchParams.set('dim', `${cfg.area}-${cfg.floors}-${cfg.pack}-${cfg.fac}${trim.floor + trim.wall ? `-${trim.floor}${trim.wall}` : ''}`); u.hash = 'calc';
+  try { if (coarse && navigator.share) await navigator.share({ title: document.title, text: pickText, url: u.href }); else { await navigator.clipboard.writeText(u.href); say(e.target, 'Посилання скопійовано'); } } catch {}
+});
+$('#own-copy').addEventListener('click', async (e) => { try { await navigator.clipboard.writeText($('#own-link').value); say(e.target, 'Скопійовано'); } catch { $('#own-link').select(); } });
+if (shared) { trim.floor = +(shared[5] || 0); trim.wall = +(shared[6] || 0); for (const k of ['floor', 'wall']) { const i = $(`#trim input[name=${k}][value="${trim[k]}"]`); if (i) i.checked = true; } Object.assign(cfg, { area: clamp(+shared[1], 60, 300), floors: +shared[2], pack: shared[3], fac: shared[4] }); if (cfg.area < 100) cfg.floors = 1; house = makeHouse(cfg); T2 = PACK[cfg.pack].T; }
 
 // ---------------------------------------------------------------- старт
 buildLine(); fillNumbers(); fillCalc(); tone(); size(); stepStory(0); togglePlan(story.getBoundingClientRect().bottom, innerHeight);

@@ -153,7 +153,7 @@ export function skinTwo(k, e, ctx) {
   // димар каміна біля гребеня
   const cx = 1.05, cz = z1 + .3, y0 = under(cx) + .05, y1 = under(0) + .6;
   k.box(cx, (y0 + y1) / 2, cz, .46, y1 - y0, .6, M.ROOF, .686, .697, { type: GROWY, g: G.roof });
-  k.box(cx, y1 + .035, cz, .34, .07, .48, M.STEEL, .69, .698, { g: G.roof }); k.box(cx, y1 + .085, cz, .56, .035, .7, M.ROOF, .691, .699, { type: DROP, from: [0, .6, 0], g: G.roof });
+  k.flue = k.p(cx, y1 + .12, cz); k.box(cx, y1 + .035, cz, .34, .07, .48, M.STEEL, .69, .698, { g: G.roof }); k.box(cx, y1 + .085, cz, .56, .035, .7, M.ROOF, .691, .699, { type: DROP, from: [0, .6, 0], g: G.roof });
 }
 
 // ---------------------------------------------------------------- усередині

@@ -4,6 +4,7 @@
 import { sources, FIELDS } from './shaders.js?v=1';
 import { Props, Sight } from './props.js';
 import { RoomLight, RoomEnv } from './light.js';
+import { blendSky, sunAt, frost, snowMesh } from './winter.js';
 
 // ---------------------------------------------------------------- математика
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -144,7 +145,7 @@ const heightAt = (x, z) => {
 
 // без цих програм дім не показати; решта (меблі, кімнатне світло) компілюється слідом, поки людина вже гортає
 const FIRST = ['box0', 'boxZ', 'boxS', 'sky', 'ground', 'grass', 'trunk', 'trunkS', 'tuft', 'tuftS', 'glass'], POST = ['ao', 'blur', 'bright', 'gauss', 'comp'];
-const LATER = ['mesh', 'box', 'meshZ', 'meshS', 'decal', 'cell', 'giD', 'giB', 'giS', 'boxW', 'clear'];
+const LATER = ['mesh', 'box', 'meshZ', 'meshS', 'decal', 'cell', 'giD', 'giB', 'giS', 'boxW', 'clear'], SEASON = ['sign', 'snow', 'flake', 'smoke'];
 
 export class World {
   constructor(canvas, q) {
@@ -161,7 +162,10 @@ export class World {
     for (const n of q.post ? [...FIRST, ...POST] : FIRST) this.P[n] = this.program(n, ...src[n]);
     this.buildStatic(); this.props = new Props(this); this.sight = q.post ? null : new Sight(this); this.rooms = new RoomLight(this); this.env = new RoomEnv(this);
     const own = q.post ? LATER : LATER.filter((n) => !n.startsWith('gi')); this.spare = q.post ? null : LATER.filter((n) => n.startsWith('gi')).map((n) => [n, src[n]]);
-    this.core = own; this.todo = [...own.map((n) => ({ big: true, make: () => (this.P[n] = this.program(n, ...src[n])), ok: () => { this.plug(this.P[n]); if (!q.post) this.cold.push(n); } })), ...this.props.tasks()];
+    const job = (n) => ({ big: true, make: () => this.program(n, ...src[n]), ok() { w.P[n] = this.P; w.plug(this.P); if (!q.post) w.cold.push(n); } }), w = this;
+    this.core = own; this.todo = [...own.map(job), ...this.props.tasks(), ...SEASON.map(job)];
+    // найважчі програми комп'ютер починає збирати разом із першими: поки видно картинку, ніхто не помітить
+    if (q.post) for (let i = 0; i < 2; i++) { const j = this.todo.shift(); j.P = j.make(); this.fly.push(j); }
     this.time = 0; this.w = this.h = 0; this.cold = q.post ? [] : [...FIRST]; // що телефон ще жодного разу не малював
     this.maxSamples = q.post ? Math.min(4, gl.getParameter(gl.MAX_SAMPLES)) : 0;
     this.a2c = q.post ? this.maxSamples > 1 : gl.getParameter(gl.SAMPLES) > 1;
@@ -181,7 +185,7 @@ export class World {
     for (const [n, i] of [['Frame', 0], ['Mats', 1]]) { const b = gl.getUniformBlockIndex(P.p, n); if (b !== gl.INVALID_INDEX) gl.uniformBlockBinding(P.p, b, i); }
     gl.useProgram(P.p);
     P.u = (n) => (P.c ||= {})[n] ?? (P.c[n] = gl.getUniformLocation(P.p, n));
-    const unit = { uNoise: 0, uShadow: 1, uTuft: 2, uDepth: 3, uTex: 4, uAO: 5, uGl: 6, uDet: 7, uArt: 8, uEnv: 9, uG0: 10, uG1: 11, uG2: 12, uG3: 13, uP0: 10, uP1: 11, uD0: 12, uD1: 13, uDec: 14, uVox: 15, uDat: 4, uRefl: 6 };
+    const unit = { uNoise: 0, uShadow: 1, uTuft: 2, uDepth: 3, uTex: 4, uAO: 5, uGl: 6, uDet: 7, uArt: 8, uEnv: 9, uG0: 10, uG1: 11, uG2: 12, uG3: 13, uP0: 10, uP1: 11, uD0: 12, uD1: 13, uDec: 14, uVox: 15, uDat: 4, uRefl: 6, uTop: 5 };
     for (const n in unit) { const l = gl.getUniformLocation(P.p, n); if (l) gl.uniform1i(l, unit[n]); }
   }
   /** Чи готові програми, без яких дім не показати. */
@@ -238,7 +242,7 @@ export class World {
     const nz = noiseTexture(256), an = gl.getExtension('EXT_texture_filter_anisotropic');
     const tex = (unit, set) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); set(); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); return t; };
     this.tNoise = tex(0, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, nz.n, nz.n, 0, gl.RGBA, gl.UNSIGNED_BYTE, nz.px));
-    if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, q.hq ? 8 : 3);
+    this.aniso = an?.TEXTURE_MAX_ANISOTROPY_EXT; if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, q.hq ? 8 : 3);
     const tf = tuftTexture(q.hq ? 512 : 256);
     this.tTuft = tex(2, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, tf.n, tf.n, 0, gl.RGBA, gl.UNSIGNED_BYTE, tf.px));
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -334,7 +338,12 @@ export class World {
     for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, p, v);
     this.fShadow = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fShadow);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.tShadow, 0); gl.drawBuffers([gl.NONE]);
+    // карта висот згори: за нею видно, куди падає сніг. До першої зими вона порожня
+    this.topN = q.post ? 1024 : 512; this.tTop = gl.createTexture(); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, this.tTop); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT16, this.topN, this.topN);
+    for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, p, v);
+    this.fTop = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fTop); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.tTop, 0); gl.drawBuffers([gl.NONE]); gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    this.drift = { vao: gl.createVertexArray(), n: 0 }; gl.bindVertexArray(this.drift.vao); this.drift.b = this.buf(new Float32Array(10)); this.attr(0, 4, 10, 0); this.attr(1, 3, 10, 4); this.attr(2, 3, 10, 7); this.drift.i = this.buf(new Uint16Array(3), gl.ELEMENT_ARRAY_BUFFER); gl.bindVertexArray(null);
   }
 
   setHouse(h) {
@@ -350,7 +359,21 @@ export class World {
     h.panes.forEach((p, i) => { u.set([...p.p, p.big ? 30 : 2.2 * p.a], O.uWp + i * 4); u.set([...p.n, p.big ? 11 : 1.8], O.uWn + i * 4); });
     const nv = h.vols.length, rc = [h.rects[0], nv > 1 ? h.rects[1] : [0, 0, 0, 0], ...h.rects.slice(nv)];
     rc.slice(0, 6).forEach((r, i) => u.set(r, O.uRect + i * 4));
-    u.set(h.plot, O.uPlot); this.props.set(h.props, h.spaces); this.sight?.set(h.spaces); this.rooms.ask4(h); this.env.reset(); this.key = null;
+    u.set(h.plot, O.uPlot); this.props.set(h.props, h.spaces); this.sight?.set(h.spaces); this.rooms.ask4(h); this.env.reset(); this.key = this.topKey = null; this.drift.of = null;
+  }
+  /** Малюнок для вивісок на майданчику. */
+  poster(cv) { const gl = this.gl; this.tSign ||= gl.createTexture(); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.tSign); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, cv); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (this.aniso) gl.texParameterf(gl.TEXTURE_2D, this.aniso, 8); gl.bindTexture(gl.TEXTURE_2D, null); }
+  /** Зима: пласт снігу під цей дім і карта висот. Рахуються, лише коли сніг справді потрібен. */
+  winter(s) {
+    const gl = this.gl, u = this.ub, O = this.off, H = this.house, E = H.radius + 9.5;
+    if (this.drift.of !== H) { this.drift.of = H; const m = snowMesh(H); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, this.drift.b); gl.bufferData(gl.ARRAY_BUFFER, m.v, gl.STATIC_DRAW); gl.bindVertexArray(this.drift.vao); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.drift.i); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.i, gl.STATIC_DRAW); gl.bindVertexArray(null); this.drift.n = m.i.length; }
+    const k = [s.T, this.rich && this.props.ready].join(); if (this.topKey === k) return; this.topKey = k;
+    const keep = [u.slice(O.uSVP, O.uSVP + 16), u.slice(O.uAnim, O.uAnim + 4)], e = 1 / (2 * E);
+    u.fill(0, O.uSVP, O.uSVP + 16); u[O.uSVP] = e; u[O.uSVP + 9] = e; u[O.uSVP + 6] = -.05; u[O.uSVP + 12] = .5 - H.center[0] * e; u[O.uSVP + 13] = .5 - H.center[2] * e; u[O.uSVP + 14] = .9; u[O.uSVP + 15] = 1; u[O.uAnim + 1] = 0; this.sendUbo();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fTop); gl.viewport(0, 0, this.topN, this.topN); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
+    this.use('boxS'); gl.bindVertexArray(this.box.vao); gl.drawElementsInstanced(gl.TRIANGLES, this.box.flat, gl.UNSIGNED_SHORT, 0, s.T >= 1 ? H.core : this.box.n);
+    if (this.rich && s.T > .9) { this.use('meshS'); this.props.drawShadow(); }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); u.set(keep[0], O.uSVP); u.set(keep[1], O.uAnim); u.set([H.center[0], H.center[2], e, 0], O.uTopo);
   }
   /** Чи є вже все для кімнат: програми, мікротекстури й меблі. */
   get rich() { return this.q.post ? this.deep && this.props.once : this.props.once && !this.cold.length && this.core.every((n) => this.P[n]?.u); } // телефон не чекає дрібного малюнка тканин і дерева: він доходить у паузах
@@ -396,8 +419,9 @@ export class World {
   }
 
   /** Час доби: сонце, небо, туман. */
-  sky(day, night, eye = 0) {
-    const u = this.ub, O = this.off, d = dayAt(day), az = d.az * Math.PI / 180, el = d.el * Math.PI / 180, sun = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)];
+  sky(day, night, eye = 0, s = null) {
+    const u = this.ub, O = this.off; let d = dayAt(day); if (s?.sunK > 0) d = blendSky(d, sunAt(DAY, s.hour, s.win || 0), s.sunK); if (s?.win > 0) d = frost(d, s.win);
+    const az = d.az * Math.PI / 180, el = d.el * Math.PI / 180, sun = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)];
     u.set([...sun, 2.1 / this.q.shadow], O.uSun); u.set([...d.sun, d.exp * mix(1, this.ex || 1, eye)], O.uSunC); u.set([...d.zen, night], O.uZen); u.set([...d.hor, d.fog * mix(1, .6, eye * (1 - night))], O.uHor); u.set([...d.glow, d.cloud], O.uGlow); u.set([...d.amb, d.tight], O.uAmb); u.set([...d.gnd, eye], O.uGnd);
     return { sun, d };
   }
@@ -411,23 +435,23 @@ export class World {
     const u = this.ub, O = this.off, H = this.house, q = this.q, G = this.rooms, early = !s.live, now = performance.now(), dt = Math.min(.1, (now - (this.t0 || now)) / 1000); this.t0 = now;
     // поки палець веде сторінку, відеокарта потрібна кадрам: готуємо лише потроху, а в паузах наздоганяємо
     const hold = !q.post && s.live && s.moving, need = s.T > .86 || s.eye > 0 || s.near;
-    if (!hold) { this.later(); if (this.ok) this.heat(); this.props.step(early ? 24 : s.eye > 0 || s.near ? 7 : 4); }
+    if (!hold) { this.later(); if (this.ok) this.heat(); this.props.step(early ? 24 : s.rush ? 9 : s.eye > 0 || s.near ? 7 : 4); }
     else if (now - (this.tick || 0) > (need ? 60 : 160)) { this.tick = now; if (this.cold.length && this.turn & 1) this.heat(); else this.later(true); this.props.step(need ? 3 : 1); } else this.props.order();
     G.wake?.(); this.common(s); if (!G.on || !G.V) return; const P = this.P;
     if (this.spare && (G.jobs.length || (this.rich && G.ready && s.rest > 2500))) this.lights(!!G.jobs.length);
-    if (!hold && G.jobs.length && P.giS?.u && P.giD?.u && P.giB?.u) { u.set([0, 0, 0, 0], O.uE0); G.step(early ? q.gi * 3 : q.gi, (day) => { this.sky(day ? 1.62 : 3, day ? 0 : 1); this.sendUbo(); }); }
+    if (!hold && G.jobs.length && P.giS?.u && P.giD?.u && P.giB?.u) { u.set([0, 0, 0, 0], O.uE0); G.step(early ? q.gi * 3 : s.rush ? q.gi * 2 : q.gi, (day) => { this.sky(day ? 1.62 : 3, day ? 0 : 1); this.sendUbo(); }); }
     if (this.wane === undefined && this.rich) this.wane = early || s.T < .9 ? 0 : 1; else if (this.wane > 0) this.wane = Math.max(0, this.wane - dt / .8);
     G.read(); if (G.ready && (q.post ? this.deep : this.rich)) G.fade = Math.min(1, G.fade + (early ? 1 : dt * 2.2));
   }
   /** Спільне для всіх проходів: момент будівництва, дах, ліс перед домом. */
-  common(s) { const u = this.ub, O = this.off, H = this.house; u.set([s.T, s.lift || 0, s.grow ?? smooth(.905, .985, s.T), smooth(.6, .68, s.T) * (1 - smooth(0, .5, s.lift || 0))], O.uAnim); u.set([s.calm ? 1 : 0, s.clear ? H.radius : 0, H.center[0], H.center[2]], O.uMisc); u[O.uCam + 3] = s.time; }
+  common(s) { const u = this.ub, O = this.off, H = this.house; u.set([s.T, s.lift || 0, s.grow ?? smooth(.905, .985, s.T), smooth(.6, .68, s.T) * (1 - smooth(0, .5, s.lift || 0))], O.uAnim); u.set([s.calm ? 1 : 0, s.clear ? H.radius : 0, H.center[0], H.center[2]], O.uMisc); u[O.uCam + 3] = s.time; u.set([s.win || 0, s.win > 0 ? smooth(.02, .3, s.win) * (s.fall ?? 1) : 0, s.floor || 0, s.wall || 0], O.uWin); }
 
   render(s) {
     const gl = this.gl, u = this.ub, O = this.off, H = this.house, q = this.q, G = this.rooms, dt = Math.min(.1, (performance.now() - (this.t1 || 0)) / 1000); this.t1 = performance.now(); this.common(s);
     if (G.on && G.V) { const n = G.n, k = G.s; u.set([...G.V.O, k * 1.02], O.uGo); u.set([1 / (n[0] * k), 1 / (n[1] * k), 1 / (n[2] * k), G.ready ? G.fade * smooth(.9, .955, s.T) : 0], O.uGs); }
     // око звикає до кімнати: темніша кімната здається світлішою, перехід плавний
     { const p = s.cam.pos, q = this.at || p, jump = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > 1.2; this.at = [...p]; let want = 1.75; if (G.ready && s.eye > 0) { const r = this.env.room(p) || H.spaces.reduce((a, b) => (Math.hypot(a.c[0] - p[0], a.c[2] - p[2]) < Math.hypot(b.c[0] - p[0], b.c[2] - p[2]) ? a : b)); if (r.L) { const f = (l, t, a, b) => clamp(Math.pow(t / Math.max(l, .004), .82), a, b); want = mix(f(r.L[0], .62, .9, 7), f(r.L[1], .175, .30, 1.5), s.night); } } this.ex = jump || !this.ex ? want : this.ex + (want - this.ex) * (1 - Math.exp(-dt * 1.9)); if (G.ready && G.fade < 1) this.ex = mix(1.75, want, G.fade); }
-    const { sun, d } = this.sky(s.day, s.night, s.eye || 0);
+    const { sun, d } = this.sky(s.day, s.night, s.eye || 0, s);
     const cam = s.cam, asp = this.w / this.h, fov = cam.fov * Math.PI / 180, near = s.eye > 0 ? .05 : .12, farZ = 340, sx = cam.shift?.[0] || 0, sy = cam.shift?.[1] || 0;
     const V = look(cam.pos, cam.tgt), PM = persp(fov, asp, near, farZ, sx, sy);
     // тінь: ортокамера сонця навколо будинку
@@ -436,18 +460,19 @@ export class World {
     const lamps = this.lamps(cam.pos); lamps.forEach((l, i) => { u.set([l.p[0], l.p[1] + (l.up || 0) * (s.lift || 0), l.p[2], l.c], O.uLp + i * 4); u.set(l.fire ? [1, .34, .1, 0] : [1, .62, .32, 0], O.uLc + i * 4); });
 
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.CULL_FACE);
+    if (s.win > 0) this.winter(s);
     // --- прохід тіней. Коли дім і сонце на місці, у карті рухається лише листя, тож щокадру її не перемальовуємо
-    const k = this.key, still = k && k[0] === s.T && k[1] === s.lift && k[2] === s.day && k[3] === H && k[4] === s.calm && !(this.props.fresh && this.rich);
+    const k = this.key, still = k && k[0] === s.T && k[1] === s.lift && k[2] === s.day && k[3] === H && k[4] === s.calm && k[5] === (s.sunK || 0) * 100 + (s.hour || 0) && k[6] === (s.win || 0) && !(this.props.fresh && this.rich);
     this.turn = (this.turn || 0) + 1;
     // телефон у русі оновлює тіні через кадр, а з меблями раз на чотири; щойно рух спиниться, малює точно
     if (!still && !q.post && s.moving && k && k[3] === H && Math.abs(s.T - k[0]) < .02 && Math.abs(s.day - k[2]) < .08 && this.turn % (s.T > .9 ? 4 : 2)) u.set(this.svp, O.uSVP);
     else if (!still || (q.post && this.turn % 3 === 0)) {
-      this.key = [s.T, s.lift, s.day, H, s.calm]; this.svp = svp;
+      this.key = [s.T, s.lift, s.day, H, s.calm, (s.sunK || 0) * 100 + (s.hour || 0), s.win || 0]; this.svp = svp;
       u.set([...LV.x, 0], O.uRight); u.set([...LV.y, 0], O.uUp); this.sendUbo();
       this.shadows(d.sun[0] > .2);
     }
     // --- відбиття кімнати: одна грань за кадр
-    if (this.env.step(s)) this.sky(s.day, s.night, s.eye || 0);
+    if (this.env.step(s)) this.sky(s.day, s.night, s.eye || 0, s);
 
     // --- основний прохід
     const seen = s.T > .99 && this.half && this.rich ? this.mirror(s, cam.pos, V, PM, fov) : false;
@@ -504,7 +529,9 @@ export class World {
     if (rich) { gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.SRC_COLOR); gl.depthMask(false); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -2); this.use('decal'); P.drawDecals(this.sight && !lite ? this.sight.list : null, !q.post && !(s.eye > .02) && !(s.lift > 0)); gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.BLEND); gl.depthMask(true); }
     this.use('trunk'); gl.bindVertexArray(this.trunk.vao); gl.drawElementsInstanced(gl.TRIANGLES, this.trunk.n, gl.UNSIGNED_SHORT, 0, this.trunk.k);
     this.use('ground'); gl.bindVertexArray(this.ground.vao); gl.drawElements(gl.TRIANGLES, this.ground.n, gl.UNSIGNED_SHORT, 0);
-    if (!lite) { this.use('grass'); gl.bindVertexArray(this.grass.vao); gl.drawElementsInstanced(gl.TRIANGLES, this.grass.n, gl.UNSIGNED_SHORT, 0, Math.round(this.grass.k * (q.post ? 1 : 1 - .6 * smooth(.3, 1, s.eye || 0)))); }
+    if (!lite && this.tSign && s.T > .03 && s.T < .905 && this.P.sign?.u) { const Q = this.use('sign'); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.tSign); gl.bindVertexArray(this.empty); for (const b of H.signs) { gl.uniform4f(Q.u('uB'), ...b.p, b.yaw); gl.uniform4f(Q.u('uC'), ...b.s, ...b.v); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } gl.bindTexture(gl.TEXTURE_2D, null); }
+    const snow = s.win > .12 && this.P.snow?.u && this.drift.n; if (snow) { this.use('snow'); gl.bindVertexArray(this.drift.vao); gl.drawElements(gl.TRIANGLES, this.drift.n, gl.UNSIGNED_SHORT, 0); }
+    if (!lite) { this.use('grass'); gl.bindVertexArray(this.grass.vao); gl.drawElementsInstanced(gl.TRIANGLES, this.grass.n, gl.UNSIGNED_SHORT, 0, Math.round(this.grass.k * (q.post ? 1 : 1 - .6 * smooth(.3, 1, s.eye || 0)) * (s.win > .95 ? .45 : 1))); }
     this.use('sky'); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (a2c) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     this.use('tuft'); gl.bindVertexArray(this.tuft.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.tuft.k);
@@ -513,6 +540,14 @@ export class World {
       gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthMask(false);
       this.use('glass'); gl.bindVertexArray(this.glass.vao); gl.drawArrays(gl.TRIANGLES, 0, this.glass.n);
       if (rich && P.hasClear) { this.use('clear'); P.drawClear(); }
+      gl.disable(gl.BLEND); gl.depthMask(true);
+    }
+    // дим із димаря й сніг у повітрі
+    const fl = H.flue, smoke = !lite && fl && s.T >= .999 && !(s.lift > .02) && this.P.smoke?.u ? smooth(.25, 1, s.night) * .55 + .6 * (s.win || 0) : 0, air = !lite && s.win > .02 && this.P.flake?.u;
+    if (smoke > .01 || air) {
+      gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthMask(false); gl.bindVertexArray(this.empty);
+      if (smoke > .01) { const Q = this.use('smoke'); gl.uniform4f(Q.u('uS'), ...fl, Math.min(1, smoke)); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 18); }
+      if (air) { const Q = this.use('flake'); gl.uniform4f(Q.u('uF'), 2 * Math.tan(fov / 2) / h, q.post ? 17 : 14, q.post ? .0115 : .013, 0); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, q.flakes); }
       gl.disable(gl.BLEND); gl.depthMask(true);
     }
   }
@@ -557,7 +592,7 @@ export class World {
     bind(4, this.g3.t); pass('gauss', this.g4, (P) => gl.uniform2f(P.u('uD'), 0, 1.5 / this.g3.h));
     bind(4, this.rs.t); if (q.ao) bind(5, this.a1.t); bind(6, this.g4.t);
     pass('comp', null, (P) => gl.uniform4f(P.u('uK'), q.ao ? 1 - .30 * (s.eye || 0) : 0, glow, .5, .018));
-    bind(4, null); bind(5, null); bind(6, null);
+    bind(4, null); bind(5, this.tTop); bind(6, null);
   }
 }
 
@@ -588,8 +623,8 @@ export function pickQuality(force, cv) {
   }
   const cores = navigator.hardwareConcurrency || 4, crew = (max) => clamp(Math.floor(cores / 3), 1, max);
   return {
-    high: { tier: 'high', hq: true, post: true, ao: true, taps: 9, shadow: 2560, trees: 84, tuftsNear: 13, tuftsFar: 7, bushes: 120, blades: 8, grass: 34000, dpr: 1.75, tex: 1024, art: 2048, mesh: [1, .36], lod: 1, probe: .22, rays: 72, avg: 6, gain: 4.2, gi: 5, env: 256, fly: 8, crew: crew(4) },
-    mid: { tier: 'mid', hq: true, post: false, ao: false, taps: 6, shadow: 1536, trees: 54, tuftsNear: 8, tuftsFar: 5, bushes: 60, blades: 7, grass: 11000, dpr: 1.5, tex: 512, art: 1024, mesh: [.58, .24], lod: .6, probe: .30, rays: 44, avg: 3, gain: 4.2, gi: 3, env: 128, fly: 3, crew: crew(2) },
-    low: { tier: 'low', hq: false, post: false, ao: false, taps: 4, shadow: 1024, trees: 36, tuftsNear: 6, tuftsFar: 4, bushes: 36, blades: 5, grass: 5000, dpr: 1.25, tex: 256, art: 1024, mesh: [.36, .18], lod: .5, probe: .31, rays: 32, avg: 2, gain: 4.2, gi: 3, env: 0, fly: 2, crew: crew(2) },
+    high: { tier: 'high', hq: true, post: true, ao: true, taps: 9, shadow: 2560, trees: 84, tuftsNear: 13, tuftsFar: 7, bushes: 120, blades: 8, grass: 34000, dpr: 1.75, tex: 1024, art: 2048, mesh: [1, .36], lod: 1, probe: .22, rays: 72, avg: 6, gain: 4.2, gi: 5, env: 256, fly: 8, crew: crew(4), flakes: 7000 },
+    mid: { tier: 'mid', hq: true, post: false, ao: false, taps: 6, shadow: 1536, trees: 54, tuftsNear: 8, tuftsFar: 5, bushes: 60, blades: 7, grass: 11000, dpr: 1.5, tex: 512, art: 1024, mesh: [.58, .24], lod: .6, probe: .30, rays: 44, avg: 3, gain: 4.2, gi: 3, env: 128, fly: 3, crew: crew(2), flakes: 2200 },
+    low: { tier: 'low', hq: false, post: false, ao: false, taps: 4, shadow: 1024, trees: 36, tuftsNear: 6, tuftsFar: 4, bushes: 36, blades: 5, grass: 5000, dpr: 1.25, tex: 256, art: 1024, mesh: [.36, .18], lod: .5, probe: .31, rays: 32, avg: 2, gain: 4.2, gi: 3, env: 0, fly: 2, crew: crew(2), flakes: 1200 },
   }[t];
 }

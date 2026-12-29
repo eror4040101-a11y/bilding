@@ -97,7 +97,7 @@ export function livingRoom(k, e) {
   }
   // ---- піч, дрова, полиці з книжками
   const fx = -inner + .62, fz = big ? z1 + 2.36 : z1 + 1.36, ch = under(fx) - y; k.prop('stove', fx, y, fz, { yaw: H, f: .30, hull: [[0, .6, 0, .54, 1.2, .54, 'iron']] }); k.prop('fireLogs', fx, y + .49, fz, { a: { w: .30 }, yaw: H, f: .5, dec: 0 }); k.prop('flames', fx + .02, y + .52, fz, { a: { w: .30, h: .36 }, yaw: H, f: .5, dec: 0, wall: 1 }); k.prop('flue', fx, y + 1.42, fz, { a: { h: +(ch - 1.42 + .1).toFixed(1) }, f: .34, dec: 0, wall: 1 }); k.lamp(fx + .55, y + .75, fz, .5, { fire: true });
-  k.box(fx, under(fx) + .75, fz, .2, 1.25, .2, M.STEEL, .69, .698, { type: 4, g: G.roof, bev: 1 });
+  k.box(fx, under(fx) + .75, fz, .2, 1.25, .2, M.STEEL, .69, .698, { type: 4, g: G.roof, bev: 1 }); k.flue = k.p(fx, under(fx) + 1.42, fz);
   if (big) {
     k.prop('woodpile', -inner + .24, y, fz + .74, { a: { w: .42, h: .72 }, yaw: H, f: .40, hull: [[0, .36, 0, .42, .72, .32, 'bark']] });
     const Q = frame(k, -inner + WALL, y, z1 + 1.42, H); for (const [i, h] of [[0, 1.10], [1, 1.46], [2, 1.82]]) { Q.put('shelf', 0, h, 0, { a: { w: 1.0, d: .22 }, wall: 1, dec: 0, f: .3 + i * .02, hull: [[0, .013, .11, 1.0, .03, .22, 'oak']] }); if (i === 0) { books(Q, -.46, .20, h + .026, .19, 11); Q.put('vase', .35, h + .026, .11, { a: { v: 1, mat: 'clayW', s: .85 }, f: .56 }); } else if (i === 1) { books(Q, -.16, .46, h + .026, .19, 23); Q.put('succulent', -.30, h + .026, .11, { f: .56 }); } else { books(Q, -.46, -.06, h + .026, .19, 37); Q.put('pothos', .24, h + .026, .11, { a: { drop: .6 }, f: .56 }); } }
