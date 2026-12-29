@@ -128,16 +128,20 @@ export class RoomLight {
     (this.file ||= litFile()).then((d) => { if (mine()) this.pour(h, d); }).catch(() => { this.file = false; if (mine()) { this.pend = false; this.trace(h); } });
   }
   pour(h, d) {
-    const gl = this.w.gl; for (const k in this.vol) this.vol[k].forEach((t) => gl.deleteTexture(t)); this.key = 'file'; this.n = d.n; this.s = d.s; this.V = { O: d.O }; this.vol = { A: [this.tex(d.n), this.tex(d.n)], B: [this.tex(d.n), this.tex(d.n)] };
+    const gl = this.w.gl; this.drop(); this.jobs = []; for (const k in this.vol) this.vol[k].forEach((t) => gl.deleteTexture(t)); this.key = 'file'; this.n = d.n; this.s = d.s; this.V = { O: d.O }; this.vol = { A: [this.tex(d.n), this.tex(d.n)], B: [this.tex(d.n), this.tex(d.n)] };
     [...this.vol.A, ...this.vol.B].forEach((t, i) => { gl.activeTexture(gl.TEXTURE10 + i); gl.bindTexture(gl.TEXTURE_3D, t); gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, 0, d.n[0], d.n[2], d.n[1], gl.RGBA, gl.HALF_FLOAT, d.vol[i]); });
     h.spaces.forEach((r, i) => { r.L = [d.L[i * 2], d.L[i * 2 + 1]]; }); this.pend = false; this.ready = true;
   }
+  /** Меблі прибрали чи повернули: нове світло рахуємо потай, а доки воно не готове, лишається старе. */
+  swap(h) { if (!this.on || !this.ready || this.next || this.pend || !this.house) return false; if (this.house === h) return true; if (!this.w.q.post && this.file && !h.bare && FIRST_HOME(h)) { this.house = h; this.file.then((d) => { if (this.house === h && !this.next) this.pour(h, d); }); return true; } this.trace(h, true); return true; }
+  drop() { const gl = this.w.gl; if (this.old) for (const k in this.old.vol) this.old.vol[k].forEach((t) => gl.deleteTexture(t)); this.old = null; }
   /** Будуємо сітку дому й ставимо проходи в чергу. */
-  trace(h) {
-    const w = this.w; const gl = this.w.gl, V = voxels(h), s = this.w.q.probe, n = V.size.map((v) => Math.max(4, Math.ceil(v / s))); this.fade = 0; this.ready = false; this.house = h; this.V = V; this.n = n; this.s = s;
+  trace(h, quiet) {
+    const w = this.w; const gl = this.w.gl, V = voxels(h), s = this.w.q.probe, n = V.size.map((v) => Math.max(4, Math.ceil(v / s)));
+    if (quiet) { if (this.old) { for (const k in this.vol) this.vol[k].forEach((t) => gl.deleteTexture(t)); } else this.old = { vol: this.vol, n: this.n, s: this.s, V: this.V }; this.vol = {}; this.key = null; } else { this.drop(); this.fade = 0; this.ready = false; } this.house = h; this.V = V; this.n = n; this.s = s;
     gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_3D, this.vox); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, ...V.D, 0, gl.RGBA, gl.UNSIGNED_BYTE, V.px); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_3D, p, gl.LINEAR); for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, p, gl.CLAMP_TO_EDGE);
     const key = n.join(); if (key !== this.key) { this.key = key; for (const k in this.vol) this.vol[k].forEach((t) => gl.deleteTexture(t)); this.vol = {}; for (const k of ['D', 'T', 'A', 'B']) this.vol[k] = [this.tex(n), this.tex(n)]; }
-    for (const u of [10, 11, 12, 13]) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_3D, this.t0); }
+    if (!quiet) for (const u of [10, 11, 12, 13]) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_3D, this.t0); }
     // день: небо у вікна, три відбиття; вечір: лампи й сутінки, три відбиття
     this.jobs = []; for (const [day, F] of [[1, 'A'], [0, 'B']]) { this.jobs.push({ p: 'giD', to: 'D', day }); this.jobs.push({ p: 'giB', from: 'D', to: F, day }); this.jobs.push({ p: 'giB', from: F, to: 'T', day }); for (let i = 0; i < w.q.avg; i++) this.jobs.push({ p: 'giB', from: 'T', to: F, day, mix: 1 / (i + 1) }); for (let i = 0; i < 2; i++) { this.jobs.push({ p: 'giS', from: F, to: 'T', day }); this.jobs.push({ p: 'giS', from: 'T', to: F, day }); } } this.y = 0; this.wait = 2;
   }
@@ -155,7 +159,7 @@ export class RoomLight {
       if (this.y >= n[1]) { this.y = 0; this.jobs.shift(); }
     }
     gl.disable(gl.BLEND); for (const a of [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]) gl.framebufferTextureLayer(gl.FRAMEBUFFER, a, null, 0, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    const done = !this.jobs.length; for (const [u, t] of [[10, done ? this.vol.A[0] : this.t0], [11, done ? this.vol.A[1] : this.t0], [12, done ? this.vol.B[0] : this.t0], [13, done ? this.vol.B[1] : this.t0]]) bind(u, t); bind(15, this.vox); if (done) this.measure(); return true;
+    const done = !this.jobs.length, R = done ? this.vol : this.old?.vol; [R?.A[0], R?.A[1], R?.B[0], R?.B[1]].forEach((t, i) => bind(10 + i, t || this.t0)); if (done) this.drop(); bind(15, this.vox); if (done) this.measure(); return true;
   }
   /** Середня яскравість кожної кімнати вдень і ввечері: за нею підлаштовується експозиція, як звикає око.
       Числа складаються в буфер відеокарти й забираються, коли готові, тож сторінка на них не чекає. */
@@ -189,7 +193,7 @@ export class RoomEnv {
   /** Одна грань за кадр. s: стан сцени. */
   step(s) {
     if (!this.size || !this.w.rich || !this.w.rooms.ready || s.T < .99) return false; const p = s.cam.pos, r = this.room(p) || (this.now && this.face > 5 ? this.now : this.w.house.spaces.reduce((a, b) => ((b.b[0] - b.a[0]) * (b.b[2] - b.a[2]) > (a.b[0] - a.a[0]) * (a.b[2] - a.a[2]) ? b : a))), night = s.night > .5 ? 1 : 0; if (this.face > 5 && Math.abs(s.night - night) > .02) return false;
-    const key = this.w.house.spaces.indexOf(r) + '|' + night + '|' + (this.w.props.ready ? 1 : 0); if (this.face > 5) { if (key === this.key) return false; this.key = key; this.face = 0; this.cur = r; }
+    const key = this.w.house.spaces.indexOf(r) + '|' + night + '|' + (this.w.props.ready ? 1 : 0) + (this.w.bare > .5 ? 'п' : '') + (this.w.rooms.old ? 'с' : ''); if (this.face > 5) { if (key === this.key) return false; this.key = key; this.face = 0; this.cur = r; }
     if (!this.w.q.post && (this.odd = !this.odd)) return false; // телефону досить однієї грані за два кадри
     const gl = this.w.gl, t = this.cube[1 - this.i], f = this.face, D = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]][f], U = [[0, -1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0], [0, -1, 0]][f], c = this.cur.c;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + f, t, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.rb); this.w.cubeFace(s, c, D, U, this.size, this.fb);

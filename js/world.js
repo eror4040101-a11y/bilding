@@ -4,6 +4,7 @@
 import { sources, FIELDS } from './shaders.js?v=1';
 import { Props, Sight } from './props.js';
 import { RoomLight, RoomEnv } from './light.js';
+import { emptied } from './house.js';
 import { blendSky, sunAt, frost, snowMesh } from './winter.js';
 
 // ---------------------------------------------------------------- математика
@@ -361,19 +362,21 @@ export class World {
     rc.slice(0, 6).forEach((r, i) => u.set(r, O.uRect + i * 4));
     u.set(h.plot, O.uPlot); this.props.set(h.props, h.spaces); this.sight?.set(h.spaces); this.rooms.ask4(h); this.env.reset(); this.key = this.topKey = null; this.drift.of = null;
   }
+  /** Прибрати чи повернути меблі: перелаштовує світло. Поки попереднє ще рахується, повертає false. */
+  furnish(bare) { if (!this.q.post && this.spare) return false; /* телефон збирає програми світла лише в паузі, без завмирань */ return this.rooms.swap(bare ? emptied(this.house) : this.house); }
   /** Малюнок для вивісок на майданчику. */
   poster(cv) { const gl = this.gl; this.tSign ||= gl.createTexture(); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.tSign); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, cv); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (this.aniso) gl.texParameterf(gl.TEXTURE_2D, this.aniso, 8); gl.bindTexture(gl.TEXTURE_2D, null); }
   /** Зима: пласт снігу під цей дім і карта висот. Рахуються, лише коли сніг справді потрібен. */
   winter(s) {
     const gl = this.gl, u = this.ub, O = this.off, H = this.house, E = H.radius + 9.5;
     if (this.drift.of !== H) { this.drift.of = H; const m = snowMesh(H); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, this.drift.b); gl.bufferData(gl.ARRAY_BUFFER, m.v, gl.STATIC_DRAW); gl.bindVertexArray(this.drift.vao); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.drift.i); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.i, gl.STATIC_DRAW); gl.bindVertexArray(null); this.drift.n = m.i.length; }
-    const k = [s.T, this.rich && this.props.ready].join(); if (this.topKey === k) return; this.topKey = k;
+    const k = [s.T, this.rich && this.props.ready, (s.bare || 0) === 1].join(); if (this.topKey === k) return; this.topKey = k;
     const keep = [u.slice(O.uSVP, O.uSVP + 16), u.slice(O.uAnim, O.uAnim + 4)], e = 1 / (2 * E);
     u.fill(0, O.uSVP, O.uSVP + 16); u[O.uSVP] = e; u[O.uSVP + 9] = e; u[O.uSVP + 6] = -.05; u[O.uSVP + 12] = .5 - H.center[0] * e; u[O.uSVP + 13] = .5 - H.center[2] * e; u[O.uSVP + 14] = .9; u[O.uSVP + 15] = 1; u[O.uAnim + 1] = 0; this.sendUbo();
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fTop); gl.viewport(0, 0, this.topN, this.topN); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
     this.use('boxS'); gl.bindVertexArray(this.box.vao); gl.drawElementsInstanced(gl.TRIANGLES, this.box.flat, gl.UNSIGNED_SHORT, 0, s.T >= 1 ? H.core : this.box.n);
     if (this.rich && s.T > .9) { this.use('meshS'); this.props.drawShadow(); }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); u.set(keep[0], O.uSVP); u.set(keep[1], O.uAnim); u.set([H.center[0], H.center[2], e, 0], O.uTopo);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); u.set(keep[0], O.uSVP); u.set(keep[1], O.uAnim); u.set([H.center[0], H.center[2], e], O.uTopo);
   }
   /** Чи є вже все для кімнат: програми, мікротекстури й меблі. */
   get rich() { return this.q.post ? this.deep && this.props.once : this.props.once && !this.cold.length && this.core.every((n) => this.P[n]?.u); } // телефон не чекає дрібного малюнка тканин і дерева: він доходить у паузах
@@ -444,11 +447,11 @@ export class World {
     G.read(); if (G.ready && (q.post ? this.deep : this.rich)) G.fade = Math.min(1, G.fade + (early ? 1 : dt * 2.2));
   }
   /** Спільне для всіх проходів: момент будівництва, дах, ліс перед домом. */
-  common(s) { const u = this.ub, O = this.off, H = this.house; u.set([s.T, s.lift || 0, s.grow ?? smooth(.905, .985, s.T), smooth(.6, .68, s.T) * (1 - smooth(0, .5, s.lift || 0))], O.uAnim); u.set([s.calm ? 1 : 0, s.clear ? H.radius : 0, H.center[0], H.center[2]], O.uMisc); u[O.uCam + 3] = s.time; u.set([s.win || 0, s.win > 0 ? smooth(.02, .3, s.win) * (s.fall ?? 1) : 0, s.floor || 0, s.wall || 0], O.uWin); }
+  common(s) { const u = this.ub, O = this.off, H = this.house; u.set([s.T, s.lift || 0, s.grow ?? smooth(.905, .985, s.T), smooth(.6, .68, s.T) * (1 - smooth(0, .5, s.lift || 0))], O.uAnim); u.set([s.calm ? 1 : 0, s.clear ? H.radius : 0, H.center[0], H.center[2]], O.uMisc); u[O.uCam + 3] = s.time; u.set([s.win || 0, s.win > 0 ? smooth(.02, .3, s.win) * (s.fall ?? 1) : 0, s.floor || 0, s.wall || 0], O.uWin); this.bare = u[O.uTopo + 3] = s.bare || 0; }
 
   render(s) {
     const gl = this.gl, u = this.ub, O = this.off, H = this.house, q = this.q, G = this.rooms, dt = Math.min(.1, (performance.now() - (this.t1 || 0)) / 1000); this.t1 = performance.now(); this.common(s);
-    if (G.on && G.V) { const n = G.n, k = G.s; u.set([...G.V.O, k * 1.02], O.uGo); u.set([1 / (n[0] * k), 1 / (n[1] * k), 1 / (n[2] * k), G.ready ? G.fade * smooth(.9, .955, s.T) : 0], O.uGs); }
+    if (G.on && G.V) { const g = G.old || G, n = g.n, k = g.s; u.set([...g.V.O, k * 1.02], O.uGo); u.set([1 / (n[0] * k), 1 / (n[1] * k), 1 / (n[2] * k), G.ready ? G.fade * smooth(.9, .955, s.T) : 0], O.uGs); }
     // око звикає до кімнати: темніша кімната здається світлішою, перехід плавний
     { const p = s.cam.pos, q = this.at || p, jump = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > 1.2; this.at = [...p]; let want = 1.75; if (G.ready && s.eye > 0) { const r = this.env.room(p) || H.spaces.reduce((a, b) => (Math.hypot(a.c[0] - p[0], a.c[2] - p[2]) < Math.hypot(b.c[0] - p[0], b.c[2] - p[2]) ? a : b)); if (r.L) { const f = (l, t, a, b) => clamp(Math.pow(t / Math.max(l, .004), .82), a, b); want = mix(f(r.L[0], .62, .9, 7), f(r.L[1], .175, .30, 1.5), s.night); } } this.ex = jump || !this.ex ? want : this.ex + (want - this.ex) * (1 - Math.exp(-dt * 1.9)); if (G.ready && G.fade < 1) this.ex = mix(1.75, want, G.fade); }
     const { sun, d } = this.sky(s.day, s.night, s.eye || 0, s);
@@ -462,12 +465,12 @@ export class World {
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.CULL_FACE);
     if (s.win > 0) this.winter(s);
     // --- прохід тіней. Коли дім і сонце на місці, у карті рухається лише листя, тож щокадру її не перемальовуємо
-    const k = this.key, still = k && k[0] === s.T && k[1] === s.lift && k[2] === s.day && k[3] === H && k[4] === s.calm && k[5] === (s.sunK || 0) * 100 + (s.hour || 0) && k[6] === (s.win || 0) && !(this.props.fresh && this.rich);
+    const k = this.key, still = k && k[0] === s.T && k[1] === s.lift && k[2] === s.day && k[3] === H && k[4] === s.calm && k[5] === (s.sunK || 0) * 100 + (s.hour || 0) && k[6] === (s.win || 0) && k[7] === (s.bare || 0) && !(this.props.fresh && this.rich);
     this.turn = (this.turn || 0) + 1;
     // телефон у русі оновлює тіні через кадр, а з меблями раз на чотири; щойно рух спиниться, малює точно
     if (!still && !q.post && s.moving && k && k[3] === H && Math.abs(s.T - k[0]) < .02 && Math.abs(s.day - k[2]) < .08 && this.turn % (s.T > .9 ? 4 : 2)) u.set(this.svp, O.uSVP);
     else if (!still || (q.post && this.turn % 3 === 0)) {
-      this.key = [s.T, s.lift, s.day, H, s.calm, (s.sunK || 0) * 100 + (s.hour || 0), s.win || 0]; this.svp = svp;
+      this.key = [s.T, s.lift, s.day, H, s.calm, (s.sunK || 0) * 100 + (s.hour || 0), s.win || 0, s.bare || 0]; this.svp = svp;
       u.set([...LV.x, 0], O.uRight); u.set([...LV.y, 0], O.uUp); this.sendUbo();
       this.shadows(d.sun[0] > .2);
     }
@@ -504,7 +507,7 @@ export class World {
   }
 
   /** Вісім ламп, найближчих до глядача: лише для відблисків і запасного світла. */
-  lamps(p) { const L = this.house.lamps; if (L.length <= 8) return L; const D = (l) => Math.hypot(l.p[0] - p[0], l.p[1] - p[1], l.p[2] - p[2]); return [...L].sort((a, b) => D(a) - D(b)).slice(0, 8); }
+  lamps(p) { const L = this.bare > .5 ? emptied(this.house).lamps : this.house.lamps; if (L.length <= 8) return L; const D = (l) => Math.hypot(l.p[0] - p[0], l.p[1] - p[1], l.p[2] - p[2]); return [...L].sort((a, b) => D(a) - D(b)).slice(0, 8); }
 
   /** Грань куба відбиттів: та сама сцена з центра кімнати, у чесній яскравості без тонування. */
   cubeFace(s, c, D, U, n, fb) {

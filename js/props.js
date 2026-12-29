@@ -1,6 +1,7 @@
 // Меблі на відеокарті: мікротекстури, картинки, моделі у двох густотах, відбір видимого й малювання.
 // Самі моделі рахує майстерня (forge.js) в окремому потоці, тут їх лише переносимо у відеопам'ять.
 
+import { movable } from './kit.js';
 import { LAYERS, patternFS, NORMAL_FS, PATTERN_VS, matTable, NMAT, MSTRIDE } from './surfaces.js';
 
 const F = 20, TILE = 96, ATW = 16, ATH = 8;
@@ -97,7 +98,7 @@ export class Props {
     this.groups = [...by.values()]; for (const g of this.groups) g.e.used = now;
     for (const x of this.cells) for (const v of x.v) if (v) gl.deleteVertexArray(v); this.cells = [];
     // пакет: однакові речі в одній кімнаті. Двері належать обом кімнатам, між якими стоять
-    for (const g of this.groups) { this.shade(g.e); g.it.forEach((p, i) => { const r = this.where(p, rooms), k = r ? r.join() : 'о' + Math.round(p.p[0] / 7) + ',' + Math.round(p.p[2] / 7); let x = g.cell.get(k); if (!x) { g.cell.set(k, x = { e: g.e, k, in: r, d: [], n: 0, v: [null, null], s: null }); this.cells.push(x); } x.n++; x.d.push(...p.p, p.t0, ...p.s, p.t1, ...p.q, p.drop, p.g, p.art || 0, p.seed ?? (i * .618 % 1), ...(p.tint || [1, 1, 1]), p.dec ?? 1); }); }
+    for (const g of this.groups) { this.shade(g.e); g.it.forEach((p, i) => { const r = this.where(p, rooms), k = r ? r.join() : 'о' + Math.round(p.p[0] / 7) + ',' + Math.round(p.p[2] / 7); let x = g.cell.get(k); if (!x) { g.cell.set(k, x = { e: g.e, k, own: movable(g.e.name), in: r, d: [], n: 0, v: [null, null], s: null }); this.cells.push(x); } x.n++; x.d.push(...p.p, p.t0, ...p.s, p.t1, ...p.q, p.drop, p.g, p.art || 0, p.seed ?? (i * .618 % 1), ...(p.tint || [1, 1, 1]), p.dec ?? 1); }); }
     const all = new Float32Array(this.cells.reduce((s, x) => s + x.d.length, 0)); let o = 0; for (const x of this.cells) { x.o = o * 4; all.set(x.d, o); o += x.d.length; } gl.bindBuffer(gl.ARRAY_BUFFER, this.inst); gl.bufferData(gl.ARRAY_BUFFER, all, gl.STATIC_DRAW);
     this.queue = this.groups.map((g) => g.e).filter((e) => !e.lod[1] || !e.lod[0]); this.fresh = this.stale = true;
     // давно не потрібні варіанти прибираємо
@@ -133,7 +134,7 @@ export class Props {
   collect(cam, planes, tan, { lod = 1, seen = null, min = 0 } = {}) {
     const J = this.jobs = []; let tris = 0;
     next: for (const x of this.cells) {
-      const e = x.e; if (!e.lo || (seen && x.in && !x.in.some((i) => seen[i]))) continue; if (!x.s) this.bound(x); const { c, r, one, near, wide } = x.s;
+      const e = x.e; if (!e.lo || (x.own && this.w.bare === 1) || (seen && x.in && !x.in.some((i) => seen[i]))) continue; if (!x.s) this.bound(x); const { c, r, one, near, wide } = x.s;
       for (const p of planes) if (p[0] * c[0] + p[1] * c[1] + p[2] * c[2] + p[3] < -near - wide) continue next;
       const z = Math.hypot(c[0] - cam[0], c[1] - cam[1], c[2] - cam[2]) - wide - near * .6; if (min && one < min * tan * Math.max(z, .1)) continue;
       const l = z * tan * 1.8 < (3.2 + r * 3.4) * lod && e.lod[0] ? 0 : e.lod[1] ? 1 : 0, m = e.lod[l]; if (!m) continue; J.push({ x, m, l, z }); tris += m.n / 3 * x.n;
@@ -161,7 +162,7 @@ export class Props {
     for (const s of this.spots) { if (s.in && (yard || (seen && !s.in.some((i) => seen[i])))) continue; gl.bindVertexArray(s.v); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, s.n); }
   }
   /** Усі меблі для карти тіней, у простому варіанті. */
-  drawShadow() { const gl = this.gl; for (const x of this.cells) { const l = x.e.lod[1] ? 1 : x.e.lod[0] ? 0 : -1; if (l < 0) continue; const m = x.e.lod[l]; gl.bindVertexArray(this.vao(x, l)); gl.drawElementsInstanced(gl.TRIANGLES, m.n, m.type, 0, x.n); } this.fresh = false; }
+  drawShadow() { const gl = this.gl; for (const x of this.cells) { const l = x.e.lod[1] ? 1 : x.e.lod[0] ? 0 : -1; if (l < 0 || (x.own && this.w.bare === 1)) continue; const m = x.e.lod[l]; gl.bindVertexArray(this.vao(x, l)); gl.drawElementsInstanced(gl.TRIANGLES, m.n, m.type, 0, x.n); } this.fresh = false; }
   dispose() { this.crew.dead = true; this.crew.stop(); }
 }
 

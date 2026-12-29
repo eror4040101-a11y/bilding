@@ -429,6 +429,7 @@ void main(){ float gr=mod(i3.y,8.); // i0: місце й початок монт
   vec3 p=qr(i2,aP*i1.xyz)*sc+i0.xyz;p.y+=i3.x*(1.-e);
   if(gr>1.5&&gr<2.5){float l=uAnim.y;p.y+=l*l*6.5+l*.5;vis*=step(l,.97)*(1.-step(.9,l));}
   if(uUp.w>0.){float g=smoothstep(0.,.4,(1.-uUp.w)*1.4-fract(i3.w*7.3));p=mix(i0.xyz,p,g);vis*=step(.01,g);} // меблі щойно приготувались: кожна річ виростає на своєму місці
+  if(uTopo.w>0.&&mod(i3.y,32.)>15.5){float g=1.-smoothstep(0.,.42,uTopo.w*1.42-fract(i3.w*5.7+i0.x*.13));p=mix(i0.xyz,p,g);vis*=step(.012,g);} // меблі прибирають: річ за річчю
   if(vis<.001){gl_Position=vec4(2.,2.,2.,1.);return;}
 #if defined(SHADOW)
   gl_Position=uSVP*vec4(p,1.);gl_Position.xyz=gl_Position.xyz*2.-1.;
@@ -437,7 +438,7 @@ void main(){ float gr=mod(i3.y,8.); // i0: місце й початок монт
   gl_Position=uVP*vec4(p,1.);if(holes) gl_Position=vec4(2.,2.,2.,1.);
 #else
   vW=p;vN=qr(i2,aN.xyz/i1.xyz);vU=aU;if(aM.x>${(SURF.cover - .5).toFixed(1)}&&aM.x<${(SURF.cover + .5).toFixed(1)}) vU.x+=i3.z*${SPINE_STEP};
-  vC=vec4(aC.rgb*2.*i4.rgb,aC.a);vI=vec3(aM.x,i3.w,step(7.5,i3.y));
+  vC=vec4(aC.rgb*2.*i4.rgb,aC.a);vI=vec3(aM.x,i3.w,step(7.5,mod(i3.y,16.)));
   gl_Position=uVP*vec4(p,1.);
 #endif
 }`;
@@ -480,7 +481,7 @@ layout(location=5) in vec4 i0; layout(location=6) in vec4 i1; layout(location=7)
 out vec2 vU; out float vK;
 void main(){
   float k=clamp((T_-i0.w)/max(i1.w-i0.w,1e-4),0.,1.);vK=k*k*i4.w;vU=uTile.xy+aQ*uTile.zw;
-  float gr=mod(i3.y,8.);if(gr>1.5&&gr<2.5) vK*=1.-uAnim.y;vK*=1.-uUp.w;
+  float gr=mod(i3.y,8.);if(gr>1.5&&gr<2.5) vK*=1.-uAnim.y;vK*=1.-uUp.w;if(mod(i3.y,32.)>15.5) vK*=1.-sat(uTopo.w*1.6);
   vec3 p=qr(i2,vec3(uR.x+aQ.x*uR.z,0.,uR.y+aQ.y*uR.w)*i1.xyz)+i0.xyz;p.y+=.0025;
   gl_Position=vK<.01?vec4(2.,2.,2.,1.):uVP*vec4(p,1.);
 }`;

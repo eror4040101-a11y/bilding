@@ -318,7 +318,7 @@ function stepCalc(dt, fresh) {
 // ---------------------------------------------------------------- прогулянка домом
 const tourEl = $('#tour'), hintEl = $('#tour-hint'), root = document.documentElement, coarse = matchMedia('(pointer: coarse)').matches;
 const tour = makeTour({
-  el: tourEl, ring: $('#ring'), view, reduced, wake, world: () => world, house: () => house, fit: fitHouse,
+  el: tourEl, ring: $('#ring'), view, reduced, wake, world: () => world, house: () => house, fit: fitHouse, bare: () => room.bare > 0,
   T: () => (tour.full ? 1 : PACK[cfg.pack].T),
   say: tourSay, used: () => hintEl.classList.add('is-off'),
   flash: () => { const e = $('#tour-flash'); e.classList.remove('is-on'); void e.offsetWidth; e.classList.add('is-on'); },
@@ -329,9 +329,17 @@ function tourSay() {
   $('[data-go="1"]').hidden = !two; $('[data-go="0"]').textContent = two ? '1 поверх' : 'Усередині';
   const l = $('#tour-lift'), full = tour.full || cfg.pack === 'full';
   l.hidden = !out; l.setAttribute('aria-pressed', !!tour.tlift); l.textContent = tour.tlift ? 'Повернути дах' : 'Зняти дах';
-  $('#tour-clock').hidden = !full; $('#tour-trim').hidden = !full || out; if (out) openTrim(false);
+  $('#tour-clock').hidden = !full; $('#tour-trim').hidden = !full || out; bareBtn.hidden = !full; if (out) openTrim(false);
 }
 let tourBack = null;
+// меблі: 1 прибрали, 0 на місці. Світло порожніх кімнат рахується тихо, поки речі зникають
+const room = { bare: 0, now: 0, lit: 0 }, bareBtn = $('#tour-bare');
+function setBare(v) { room.bare = v; bareBtn.setAttribute('aria-pressed', !!v); bareBtn.textContent = v ? 'Повернути меблі' : 'Прибрати меблі'; hintEl.classList.add('is-off'); still.was = null; wake(); }
+function stepRoom(dt) {
+  if (room.now !== room.bare) { const d = dt / 1.1; room.now = reduced ? room.bare : room.bare ? Math.min(1, room.now + d) : Math.max(0, room.now - d); active = performance.now(); if (room.now === room.bare) still.was = null; }
+  if (room.lit !== room.bare && world.furnish(room.bare)) room.lit = room.bare;
+  S.bare = room.now;
+}
 function openTour(from, by) {
   if (!live || tour.on) return;
   tourBack = { y: scrollY, by }; tour.full = from === 'story';
@@ -346,7 +354,7 @@ function openTour(from, by) {
 }
 function endTour() {
   if (!tour.on) return;
-  tour.close(); mode = ''; tourEl.hidden = true; root.classList.remove('is-tour'); for (const e of [$('main'), $('footer'), $('#top'), plan]) e.inert = false;
+  tour.close(); openTrim(false); if (room.bare) { setBare(0); room.now = 0; } mode = ''; tourEl.hidden = true; root.classList.remove('is-tour'); for (const e of [$('main'), $('footer'), $('#top'), plan]) e.inert = false;
   const { y, by } = tourBack, back = () => scrollTo({ top: y, behavior: 'instant' }); back(); requestAnimationFrame(back); by?.focus({ preventScroll: true }); wake();
 }
 const leaveTour = () => { if (!tour.on) return; if (history.state?.tour) history.back(); else endTour(); };
@@ -360,6 +368,7 @@ trimBtn.addEventListener('click', () => { openTrim(trimBox.hidden); hintEl.class
 trimBox.addEventListener('change', (e) => { trim[e.target.name] = +e.target.value; fillCalc(); wake(); dirty = true; still.was = null; });
 for (const n of ['pointerdown', 'pointermove', 'wheel', 'dblclick', 'touchstart', 'keydown']) trimBox.addEventListener(n, (e) => { if (e.key !== 'Escape') e.stopPropagation(); }, { passive: true });
 for (const e of $$('.clock')) clock.mount(e);
+bareBtn.addEventListener('click', () => setBare(room.bare ? 0 : 1));
 for (const b of $$('[data-go]')) b.addEventListener('click', () => { tour.place(b.dataset.go === 'out' ? 'out' : +b.dataset.go); wake(); });
 for (const b of $$('[data-tour]')) b.addEventListener('click', () => openTour(b.dataset.tour, b));
 const pill = $('#pill'), sceneEnds = [calc, $('#form')];
@@ -409,13 +418,13 @@ for (const [n, v] of [['touchstart', true], ['touchend', false], ['touchcancel',
 const fine = () => Math.min(devicePixelRatio || 1, SHARP[world.q.tier]);
 /** На скільки пікселів зсунулась картинка за один кадр. Дрібніше за пів пікселя око не бачить, тож це вже спокій. */
 function drift(now) {
-  const c = S.cam, d = c.tgt.map((v, i) => v - c.pos[i]), D = Math.hypot(...d), v = { p: c.pos, d: d.map((x) => x / D), D, s: [c.fov * .02, ...c.shift, S.T * 3, S.lift, S.day, S.night, S.eye, (S.sunK || 0) * (S.hour || 0) * .5, S.win || 0], t: now }, o = still.was; still.was = v; if (!o) return 99;
+  const c = S.cam, d = c.tgt.map((v, i) => v - c.pos[i]), D = Math.hypot(...d), v = { p: c.pos, d: d.map((x) => x / D), D, s: [c.fov * .02, ...c.shift, S.T * 3, S.lift, S.day, S.night, S.eye, (S.sunK || 0) * (S.hour || 0) * .5, S.win || 0, S.bare || 0], t: now }, o = still.was; still.was = v; if (!o) return 99;
   const far = (a, b) => Math.hypot(...a.map((x, i) => x - b[i])), px = view.h * fine() / (c.fov * Math.PI / 180);
   return ((far(v.p, o.p) / Math.max(D, 3) + far(v.d, o.d)) * px + far(v.s, o.s) * view.h * fine() * .5) * 16.7 / clamp(now - o.t, 8, 100);
 }
 function rest(now) {
   const slow = world.q.post ? false : drift(now) < (view.sharp ? 1.4 : .5);
-  const c = S.cam, key = slow ? still.key : [...c.pos, ...c.tgt, c.fov, ...c.shift, S.T, S.lift, S.day, S.night, S.eye, S.sunK || 0, S.hour || 0, S.win || 0].map((v) => v.toFixed(3)).join();
+  const c = S.cam, key = slow ? still.key : [...c.pos, ...c.tgt, c.fov, ...c.shift, S.T, S.lift, S.day, S.night, S.eye, S.sunK || 0, S.hour || 0, S.win || 0, S.bare || 0].map((v) => v.toFixed(3)).join();
   if (key !== still.key) { still.key = key; still.at = now; }
   // на телефоні між двома рухами пальця різкий кадр не починаємо: він дорогий і затримав би наступний рух
   const pc = world.q.post; S.rest = now - still.at; S.moving = !pc && S.rest < 140;
@@ -436,7 +445,7 @@ function frame(now) {
   let cur = null;
   if (m === 'story') { if (fresh) { mode = 'x'; } cur = stepStory(dt); } else if (m === 'tour') { S.cam = tour.step(dt, now); S.T = tour.full ? 1 : PACK[cfg.pack].T; if (clock.step(dt)) active = now; hourOf(S.T); S.lift = tour.lift; S.clear = true; S.eye = tour.eye; S.glow = tour.mode === 'walk' ? .4 : 1 - .55 * tour.lift; } else stepCalc(dt, fresh);
   if (m === 'calc') S.eye = 0;
-  S.floor = trim.floor; S.wall = trim.wall;
+  S.floor = trim.floor; S.wall = trim.wall; if (live) stepRoom(dt);
   mode = m;
   if (!live) { if (dt < .1 && pace.rest.length < 120) pace.rest.push(dt * 1000); drawStill(...(cur || [{ id: 'calc' }, 0])); return; }
   S.near = tour.on; S.rush = intro.on; world.prep(S); if (!S.live) return; if (world.busy()) active = now;

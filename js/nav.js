@@ -9,7 +9,7 @@ const dist = Math.hypot;
 
 export class Nav {
   /** T: скільки вже збудовано. trees: [[x, z, …]] стовбури навколо. */
-  constructor(house, T, trees = []) {
+  constructor(house, T, trees = [], bare = false) {
     this.house = house; this.T = T;
     const b = this.b = new Float32Array(house.boxes.length + house.proxy.length); b.set(house.boxes); b.set(house.proxy, house.boxes.length); const n = this.n = b.length / 20, vis = this.vis = new Uint8Array(n);
     let x0 = -house.S / 2, x1 = house.S / 2 + (house.wing ? house.wing.L : 0), z0 = -house.L / 2, z1 = house.L / 2;
@@ -18,7 +18,7 @@ export class Nav {
     this.lv = Array.from({ length: floors }, (_, f) => ({ y: new Float32Array(N).fill(f ? -1 : 0), hard: new Uint8Array(N), soft: new Uint8Array(N), ok: new Uint8Array(N) }));
     for (let i = 0; i < n; i++) {
       const o = i * 20, t0 = b[o + 3], t1 = b[o + 7], out = b[o + 19];
-      if (T < t0 + (t1 - t0) * .5 || (out > 0 && T > out)) continue;
+      if (T < t0 + (t1 - t0) * .5 || (out > 0 && T > out) || (bare && i >= house.boxes.length / 20 && house.proxyOwn[i - house.boxes.length / 20])) continue;
       vis[i] = 1;
       const qx = b[o + 8], qy = b[o + 9], qz = b[o + 10], qw = b[o + 11];
       if (Math.abs(qx) + Math.abs(qz) > 1e-4) continue; // похилі деталі лише в даху та під сходами

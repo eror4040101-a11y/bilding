@@ -21,6 +21,10 @@ export const G = { base: 0, wall: 1, roof: 2, fac: 3, room: 4 };
 export const MOD = .6, BH = .25, Y0 = .36, TH = .3, TP = .12, WOOL_T = .15, TAN = .74;
 export const PALLET_T = .238;
 
+/** Що лишається, коли меблі прибрали: кухня, сантехніка, двері, піч і світло, яке кріпиться до стін і стелі. */
+const FIXED = new Set(['tub', 'tubTap', 'vanity', 'mirror', 'toilet', 'paperRoll', 'towelRail', 'sconce', 'spot', 'pendant', 'cord', 'canopy', 'switch', 'door', 'kBase', 'kTop', 'tap', 'kWall', 'kTall', 'island', 'stove', 'fireLogs', 'flames', 'flue', 'hearth']);
+export const movable = (m) => !FIXED.has(m);
+
 // Детермінований випадок: однакові параметри завжди дають однаковий будинок
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 export const snap = (v) => Math.round(v / MOD) * MOD;
@@ -36,7 +40,7 @@ function qmul(a, b) {
 }
 
 export class Kit {
-  constructor() { this.d = []; this.b = []; this.glass = []; this.lamps = []; this.panes = []; this.rects = []; this.props = []; this.h = []; this.wins = []; this.lights = []; this.spaces = []; this.rand = rng(7); this.at(0, 0, 0); }
+  constructor() { this.d = []; this.b = []; this.glass = []; this.lamps = []; this.panes = []; this.rects = []; this.props = []; this.h = []; this.wins = []; this.lights = []; this.spaces = []; this.hm = []; this.rand = rng(7); this.at(0, 0, 0); }
 
   at(x, z, yaw) {
     this.fx = x; this.fz = z; this.fc = Math.cos(yaw); this.fs = Math.sin(yaw); this.yaw = yaw;
@@ -73,11 +77,11 @@ export class Kit {
   prop(m, x, y, z, o = {}) {
     const ya = this.yaw + (o.yaw || 0), t0 = o.t0 ?? .9 + (o.f ?? .3) * .05, t1 = t0 + .014, g = o.g ?? G.room; let q = [0, Math.sin(ya / 2), 0, Math.cos(ya / 2)];
     if (o.pitch) q = qmul(q, [Math.sin(o.pitch / 2), 0, 0, Math.cos(o.pitch / 2)]); if (o.tilt) q = qmul(q, [0, 0, Math.sin(o.tilt / 2), Math.cos(o.tilt / 2)]);
-    const p = this.p(x, y, z), s = Array.isArray(o.s) ? o.s : [o.s ?? 1, o.s ?? 1, o.s ?? 1]; this.props.push({ m, a: o.a, p, s, q, t0, t1, drop: o.drop ?? .7, g: g + (o.on ? 8 : 0), art: o.art || 0, tint: o.tint, wall: o.wall, pad: o.pad, seed: o.seed, dec: o.dec });
-    const c = Math.cos(ya), n = Math.sin(ya); for (const [hx, hy, hz, sx, sy, sz, mat = 'oak'] of o.hull || []) { const X = hx * s[0], Z = hz * s[2]; this.h.push(p[0] + X * c + Z * n, p[1] + hy * s[1], p[2] - X * n + Z * c, t0, sx * s[0], sy * s[1], sz * s[2], t1, ...[0, Math.sin(ya / 2), 0, Math.cos(ya / 2)], 0, 0, 0, 0, 40 + SURF[mat], 8 * g, .5, 0); }
+    const p = this.p(x, y, z), s = Array.isArray(o.s) ? o.s : [o.s ?? 1, o.s ?? 1, o.s ?? 1]; this.props.push({ m, a: o.a, p, s, q, t0, t1, drop: o.drop ?? .7, g: g + (o.on ? 8 : 0) + (movable(m) ? 16 : 0), art: o.art || 0, tint: o.tint, wall: o.wall, pad: o.pad, seed: o.seed, dec: o.dec });
+    const c = Math.cos(ya), n = Math.sin(ya); for (const [hx, hy, hz, sx, sy, sz, mat = 'oak'] of o.hull || []) { const X = hx * s[0], Z = hz * s[2]; this.hm.push(movable(m) ? 1 : 0); this.h.push(p[0] + X * c + Z * n, p[1] + hy * s[1], p[2] - X * n + Z * c, t0, sx * s[0], sy * s[1], sz * s[2], t1, ...[0, Math.sin(ya / 2), 0, Math.cos(ya / 2)], 0, 0, 0, 0, 40 + SURF[mat], 8 * g, .5, 0); }
   }
   /** Світло для кімнатної сітки й відблисків. i: сила, d: 1 світить донизу. */
-  light(x, y, z, i = 1, o = {}) { const c = o.c || [1, .70, .42]; this.lights.push({ p: this.p(x, y, z), c: c.map((v) => v * i), d: o.d || 0, i, fire: o.fire, day: o.day }); }
+  light(x, y, z, i = 1, o = {}) { const c = o.c || [1, .70, .42]; this.lights.push({ p: this.p(x, y, z), c: c.map((v) => v * i), d: o.d || 0, i, fire: o.fire, day: o.day, own: o.own }); }
   /** Вогонь у печі чи каміні. */
   lamp(x, y, z, i, o = {}) { this.light(x, y, z, i, { c: [1.3, .46, .14], ...o }); }
   /** Кімната: межі для відбиттів, у координатах об'єму. */

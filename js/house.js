@@ -493,19 +493,25 @@ export function makeHouse(opts = {}) {
   q.concrete = Math.round(q.slab * .3);
   const est = estimate({ area, fac, q });
 
-  const lamps = k.lights.filter((l) => l.i >= .3).map((l) => ({ p: l.p, c: l.i, fire: l.fire }));
+  const lamps = k.lights.filter((l) => l.i >= .3).map((l) => ({ p: l.p, c: l.i, fire: l.fire, own: l.own }));
   const panes = k.panes.sort((p, r) => (r.big ? 1 : 0) - (p.big ? 1 : 0) || (r.n[0] > .5 || r.n[2] > .5 ? 1 : 0) - (p.n[0] > .5 || p.n[2] > .5 ? 1 : 0) || r.a - p.a).slice(0, 8);
   const ex = d.wing ? S / 2 + d.wing.L : S / 2, HID = [M.BLOCK, M.EPS, M.REBAR], seen = [], rest = [];
   for (let i = 0; i < k.d.length; i += 20) (HID.includes(k.d[i + 16]) || k.d[i + 19] > 0 ? rest : seen).push(i);
   const boxes = new Float32Array(k.d.length); [...seen, ...rest].forEach((i, j) => { for (let q = 0; q < 20; q++) boxes[j * 20 + q] = k.d[i + q]; });
   return {
     area, floors, fac, S, L, R, wing: d.wing, q, est, vols, rects: k.rects, lamps, panes,
-    props: k.props, proxy: new Float32Array(k.h), windows: k.wins, lights: k.lights, spaces: k.spaces,
+    props: k.props, proxy: new Float32Array(k.h), proxyOwn: k.hm, windows: k.wins, lights: k.lights, spaces: k.spaces,
     boxes, core: seen.length, glass: new Float32Array(k.glass), count: k.d.length / 20, balls: new Float32Array(k.b),
     height: mv.ridge, stair: mv.stair || null, rooms: mv.rooms, wingRooms: mv.wing || [], zg: mv.zg, z1: mv.z1, Yt: mv.Yt, inner: mv.inner,
     flue: k.flue, signs: k.signs, center: [(ex - S / 2) / 2, 0, 0], radius: Math.hypot((ex + S / 2) / 2, L / 2 + 1.4),
     plot: [(ex - S / 2) / 2, .6, (ex + S / 2) / 2 + 5.4, L / 2 + 5.6], y0: Y0,
   };
+}
+
+/** Той самий дім без меблів: для світла й відблисків. */
+export function emptied(h) {
+  if (h.empty) return h.empty; const p = []; h.proxyOwn.forEach((own, i) => { if (!own) p.push(...h.proxy.subarray(i * 20, i * 20 + 20)); });
+  return (h.empty = { ...h, proxy: new Float32Array(p), lights: h.lights.filter((l) => !l.own), lamps: h.lamps.filter((l) => !l.own), bare: true });
 }
 
 // ---------------------------------------------------------------- розмітка й плита

@@ -21,8 +21,8 @@ export function makeTour(env) {
   let nav = null, key = '', keys = new Set();
 
   const map = () => {
-    const h = env.house(), T = env.T(), k = [h.area, h.floors, h.fac, T].join();
-    if (k !== key) { nav = new Nav(h, T, env.world().trees); key = k; }
+    const h = env.house(), T = env.T(), k = [h.area, h.floors, h.fac, T, !!env.bare?.()].join();
+    if (k !== key) { nav = new Nav(h, T, env.world().trees, env.bare?.()); key = k; }
     return nav;
   };
   const dirOf = (yaw, pitch) => [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
