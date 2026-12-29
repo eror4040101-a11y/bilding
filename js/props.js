@@ -49,6 +49,9 @@ export class Props {
     this.pat = LAYERS.map((name, i) => ({ name, i })); this.norm = {}; this.left = LAYERS.length;
     this.tDet = gl.createTexture(); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tDet); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(n) + 1, gl.RGBA8, n, n, LAYERS.length);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR); if (an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, q.hq ? (q.post ? 12 : 4) : 2);
+    if (!q.post) { // поки малюнок не доїхав, поверхня просто гладенька
+      const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.clearColor(.502, .502, 1, .45); for (let l = 0; l <= Math.log2(n); l++) for (let i = 0; i < LAYERS.length; i++) { gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, this.tDet, l, i); gl.clear(gl.COLOR_BUFFER_BIT); } gl.clearColor(0, 0, 0, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(f);
+    }
     // картинки: спершу сіра заглушка, потім аркуш
     this.tArt = gl.createTexture(); gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, this.tArt); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([200, 195, 185, 255])); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, q.hq ? 8 : 2);
     // тіні на підлозі: аркуш із плиток
@@ -57,7 +60,7 @@ export class Props {
   }
 
   /** Чи вже можна показувати: мікротекстури готові й усі моделі дому мають хоч простий варіант. */
-  get ready() { return this.done && !this.queue.some((e) => !e.lod[1]); }
+  get ready() { return (this.done || !this.w.q.post) && !this.queue.some((e) => !e.lod[1]); }
 
   // ---- підготовка
   make(fs) { const gl = this.gl, p = gl.createProgram(), sh = [[gl.VERTEX_SHADER, PATTERN_VS], [gl.FRAGMENT_SHADER, fs]].map(([t, s]) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(p, x); return x; }); gl.linkProgram(p); return { p, sh }; }
@@ -69,6 +72,7 @@ export class Props {
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, null); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.tmp, 0); gl.useProgram(P.p); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, this.tDet, 0, P.i); gl.bindTexture(gl.TEXTURE_2D, this.tmp); gl.useProgram(this.norm.p); const u = (s) => gl.getUniformLocation(this.norm.p, s); gl.uniform1i(u('uTex'), 4); gl.uniform1f(u('uE'), 1 / n); gl.uniform1f(u('uA'), ASPECT[P.name] || 1); gl.drawArrays(gl.TRIANGLES, 0, 3);
     P.sh.forEach((s) => gl.deleteShader(s)); gl.deleteProgram(P.p); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, null);
+    if (!this.w.q.post && this.left > 1) { gl.activeTexture(gl.TEXTURE7); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); }
     if (!--this.left) { gl.activeTexture(gl.TEXTURE7); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.deleteTexture(this.tmp); gl.deleteFramebuffer(this.fb); this.done = true; }
   }
   check(P) { const gl = this.gl; if (!gl.getProgramParameter(P.p, gl.LINK_STATUS)) throw new Error(`${P.name || 'normal'}: ${P.sh.map((s) => gl.getShaderInfoLog(s)).join(' ')}`); }

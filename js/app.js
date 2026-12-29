@@ -226,7 +226,7 @@ function storyTarget() { const r = story.getBoundingClientRect(); return clamp(-
 function stepStory(dt) {
   const tp = storyTarget(), d = tp - sp;
   sp = reduced || mode !== 'story' ? tp : sp + d * (1 - Math.exp(-dt * (Math.abs(d) > 260 ? 9 : 5.2)));
-  if (Math.abs(tp - sp) < .02) sp = tp; else active = performance.now();
+  if (Math.abs(tp - sp) < (coarse ? .06 : .02)) sp = tp; else active = performance.now();
   const [s, f] = segAt(sp), isStage = !!ST[s.id];
   const g = isStage ? clamp(f / .8) : s.id === 'rewind' ? smooth(.04, .96, f) : f;
   S.T = mix(s.T[0], s.T[1], g); S.day = mix(s.day[0], s.day[1], s.id === 'keys' ? smooth(0, .8, f) : g); S.night = mix(s.night[0], s.night[1], s.id === 'keys' ? smooth(.1, .8, f) : g); S.lift = 0;
@@ -352,7 +352,7 @@ let lastDraw = 0;
 
 // темп: коли пристрій не встигає, спершу зменшуємо роздільність, потім беремо простішу сцену
 const pace = { gaps: [], rest: [], skip: 30, vs: 16.7, swap: false, n: 0, calm: false };
-const FLOOR = { high: .85, mid: .7, low: .55 };
+const FLOOR = { high: .85, mid: .8, low: .7 };
 const pick = (a, k) => a.sort((x, y) => x - y)[Math.floor(a.length * k)];
 function keepPace(gap) {
   if (!S.live || (world.rooms.jobs.length && !S.moving)) { pace.skip = 12; pace.gaps = []; return; } // поки рахується кімнатне світло, темп не міряємо
@@ -373,12 +373,19 @@ function wake() { active = performance.now(); }
 const SHARP = { high: 2, mid: 2.75, low: 2.25 }, still = { key: '', at: 0, finger: false, scroll: 0 };
 for (const [n, v] of [['touchstart', true], ['touchend', false], ['touchcancel', false]]) addEventListener(n, (e) => { still.finger = v || e.touches.length > 0; }, { passive: true });
 const fine = () => Math.min(devicePixelRatio || 1, SHARP[world.q.tier]);
+/** На скільки пікселів зсунулась картинка за один кадр. Дрібніше за пів пікселя око не бачить, тож це вже спокій. */
+function drift(now) {
+  const c = S.cam, d = c.tgt.map((v, i) => v - c.pos[i]), D = Math.hypot(...d), v = { p: c.pos, d: d.map((x) => x / D), D, s: [c.fov * .02, ...c.shift, S.T * 3, S.lift, S.day, S.night, S.eye], t: now }, o = still.was; still.was = v; if (!o) return 99;
+  const far = (a, b) => Math.hypot(...a.map((x, i) => x - b[i])), px = view.h * fine() / (c.fov * Math.PI / 180);
+  return ((far(v.p, o.p) / Math.max(D, 3) + far(v.d, o.d)) * px + far(v.s, o.s) * view.h * fine() * .5) * 16.7 / clamp(now - o.t, 8, 100);
+}
 function rest(now) {
-  const c = S.cam, key = [...c.pos, ...c.tgt, c.fov, ...c.shift, S.T, S.lift, S.day, S.night, S.eye].map((v) => v.toFixed(3)).join();
+  const slow = world.q.post ? false : drift(now) < (view.sharp ? 1.4 : .5);
+  const c = S.cam, key = slow ? still.key : [...c.pos, ...c.tgt, c.fov, ...c.shift, S.T, S.lift, S.day, S.night, S.eye].map((v) => v.toFixed(3)).join();
   if (key !== still.key) { still.key = key; still.at = now; }
   // на телефоні між двома рухами пальця різкий кадр не починаємо: він дорогий і затримав би наступний рух
   const pc = world.q.post; S.rest = now - still.at; S.moving = !pc && S.rest < 140;
-  const on = S.live && !world.busy() && (view.sharp || (now - still.at > (pc ? 300 : 650) && !(still.finger && !pc))) && now - still.at > 0 && fine() > view.scale * 1.06;
+  const on = S.live && (!world.busy() || (!pc && (S.T < .86 || world.rich))) && now - still.at > (pc ? 300 : still.finger ? 520 : 240) && fine() > view.scale * 1.06;
   if (on !== view.sharp) { view.sharp = on; pace.skip = Math.max(pace.skip, 4); world.resize(view.w * (on ? fine() : view.scale), view.h * (on ? fine() : view.scale)); return true; }
   return false;
 }
@@ -406,7 +413,7 @@ function frame(now) {
   if (reduced && idle && !dirty && !fresh && !swap) return;
   // повний кадр дорогий: наступний починаємо, коли відеокарта впоралась із попереднім і трохи відпочила
   const pc = world.q.post, gone = now - lastDraw;
-  if (view.sharp && !swap) { const ms = world.cost(); if (!pc && ms > 60 && now - still.at > 1000) { if (m === 'tour') tour.after(now); return; } if (ms === null || gone < (pc ? Math.max(idle ? 56 : 28, ms * (idle ? 2.4 : 1.7)) : Math.max(idle ? 70 : 40, ms * (idle ? 4 : 2)))) { if (m === 'tour') tour.after(now); return; } } // телефон у спокої відпочиває, щоб не грітись
+  if (view.sharp && !swap) { const ms = world.cost(); if (!pc && ms > 60 && now - still.at > 700 && !world.busy()) { if (m === 'tour') tour.after(now); return; } if (ms === null || gone < (pc ? Math.max(idle ? 56 : 28, ms * (idle ? 2.4 : 1.7)) : Math.max(idle ? 70 : 40, ms * (idle ? 4 : 2)))) { if (m === 'tour') tour.after(now); return; } } // телефон у спокої відпочиває, щоб не грітись
   if (!pc && !fresh && !swap && gone < 10) return; // екран на 120 Гц: телефону досить шістдесяти кадрів
   const gap = now - lastDraw; lastDraw = now; dirty = false;
   if (idle || fresh || view.sharp || gap > 900) pace.skip = Math.max(pace.skip, 2); else keepPace(gap);
@@ -438,7 +445,7 @@ function boot(tier) {
     const shots = [1, 1, 3, 1, 3][tries]; // один кадр і три поспіль: різниця без затримки самого вимірювання
     if (tries === 2 || tries === 4) one = ms ?? 900; else if (tries > 2) best = Math.min(best, Math.max(1, ((ms ?? 900) - one) / 2));
     if (shots && S.cam && !(tries > 2 && one > 250)) { tries++; if (tries === 1) w.resize(view.w * top, view.h * top); const t = performance.now(); for (let k = 0; k < shots; k++) w.render(S); w.t1 = t; w.mark(); return false; }
-    tuned = w.fit = clamp(top * Math.sqrt(13 / best), top * FLOOR[w.q.tier], top); w.best = best; root.dataset.pace = `${w.q.tier} ${best.toFixed(1)} ${tuned.toFixed(2)}`; return true;
+    tuned = w.fit = clamp(top * Math.sqrt(18 / best), top * .87, top); w.best = best; root.dataset.pace = `${w.q.tier} ${best.toFixed(1)} ${tuned.toFixed(2)}`; return true;
   };
   const giveUp = () => { if (old) cv.remove(); else fail(); };
   if (old) { pace.swap = true; cv.classList.remove('is-live'); was.after(cv); }

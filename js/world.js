@@ -161,7 +161,7 @@ export class World {
     for (const n of q.post ? [...FIRST, ...POST] : FIRST) this.P[n] = this.program(n, ...src[n]);
     this.buildStatic(); this.props = new Props(this); this.sight = q.post ? null : new Sight(this); this.rooms = new RoomLight(this); this.env = new RoomEnv(this);
     const own = q.post ? LATER : LATER.filter((n) => !n.startsWith('gi')); this.spare = q.post ? null : LATER.filter((n) => n.startsWith('gi')).map((n) => [n, src[n]]);
-    this.todo = [...own.map((n) => ({ make: () => (this.P[n] = this.program(n, ...src[n])), ok: () => { this.plug(this.P[n]); if (!q.post) this.cold.push(n); } })), ...this.props.tasks()];
+    this.core = own; this.todo = [...own.map((n) => ({ big: true, make: () => (this.P[n] = this.program(n, ...src[n])), ok: () => { this.plug(this.P[n]); if (!q.post) this.cold.push(n); } })), ...this.props.tasks()];
     this.time = 0; this.w = this.h = 0; this.cold = q.post ? [] : [...FIRST]; // що телефон ще жодного разу не малював
     this.maxSamples = q.post ? Math.min(4, gl.getParameter(gl.MAX_SAMPLES)) : 0;
     this.a2c = q.post ? this.maxSamples > 1 : gl.getParameter(gl.SAMPLES) > 1;
@@ -192,10 +192,10 @@ export class World {
     return (this.ok = true);
   }
   /** Кімнатні програми й мікротекстури: по кілька за раз, щоб не забирати в телефона всі ядра. */
-  later() {
-    if (this.deep) return; const t = performance.now();
-    for (;;) { const i = this.fly.findIndex((j) => (!j.when || j.when()) && this.built(j.P)); if (i < 0) break; this.fly.splice(i, 1)[0].ok(); if (performance.now() - t > 5) break; }
-    while (this.fly.length < this.q.fly && this.todo.length) { const j = this.todo.shift(); j.P = j.make(); this.fly.push(j); }
+  later(big) {
+    if (this.deep || (big && !this.fly.some((j) => j.big) && !this.todo[0]?.big)) return; const t = performance.now();
+    for (;;) { const i = this.fly.findIndex((j) => (!big || j.big) && (!j.when || j.when()) && this.built(j.P)); if (i < 0) break; this.fly.splice(i, 1)[0].ok(); if (performance.now() - t > 5) break; }
+    while (this.fly.length < (big ? 1 : this.q.fly) && this.todo.length && (!big || this.todo[0].big)) { const j = this.todo.shift(); j.P = j.make(); this.fly.push(j); }
     if (!this.fly.length && !this.todo.length) this.deep = true;
   }
 
@@ -353,11 +353,11 @@ export class World {
     u.set(h.plot, O.uPlot); this.props.set(h.props, h.spaces); this.sight?.set(h.spaces); this.rooms.ask4(h); this.env.reset(); this.key = null;
   }
   /** Чи є вже все для кімнат: програми, мікротекстури й меблі. */
-  get rich() { return this.deep && this.props.once && !this.cold.length; }
+  get rich() { return this.q.post ? this.deep && this.props.once : this.props.once && !this.cold.length && this.core.every((n) => this.P[n]?.u); } // телефон не чекає дрібного малюнка тканин і дерева: він доходить у паузах
   /** Чи ще щось готується (програми, моделі, світло). */
   busy() { return !this.deep || !!this.cold.length || !this.props.ready || !!this.rooms.pend || !!this.rooms.jobs.length || !!this.rooms.next; }
   /** Чи виглядає сцена так, як має: тоді нею можна заступити картинку. */
-  get shown() { return this.rich && this.props.ready && (!this.rooms.on || this.rooms.ready); }
+  get shown() { return this.rich && this.deep && this.props.ready && (!this.rooms.on || this.rooms.ready); }
 
   resize(w, h) {
     w = Math.max(2, Math.round(w)); h = Math.max(2, Math.round(h));
@@ -410,7 +410,9 @@ export class World {
   prep(s) {
     const u = this.ub, O = this.off, H = this.house, q = this.q, G = this.rooms, early = !s.live, now = performance.now(), dt = Math.min(.1, (now - (this.t0 || now)) / 1000); this.t0 = now;
     // поки палець веде сторінку, відеокарта потрібна кадрам: готуємо лише потроху, а в паузах наздоганяємо
-    const hold = !q.post && s.live && s.moving && !(s.T > .86 || s.eye > 0 || s.near); if (!hold) this.free = now; if (!hold || (now - this.free > 3000 && now - (this.tick || 0) > 280)) { this.tick = now; this.later(); if (this.ok) this.heat(); this.props.step(early ? 24 : s.eye > 0 || s.near ? 7 : 4); } else this.props.order();
+    const hold = !q.post && s.live && s.moving, need = s.T > .86 || s.eye > 0 || s.near;
+    if (!hold) { this.later(); if (this.ok) this.heat(); this.props.step(early ? 24 : s.eye > 0 || s.near ? 7 : 4); }
+    else if (now - (this.tick || 0) > (need ? 60 : 160)) { this.tick = now; if (this.cold.length && this.turn & 1) this.heat(); else this.later(true); this.props.step(need ? 3 : 1); } else this.props.order();
     G.wake?.(); this.common(s); if (!G.on || !G.V) return; const P = this.P;
     if (this.spare && (G.jobs.length || (this.rich && G.ready && s.rest > 2500))) this.lights(!!G.jobs.length);
     if (!hold && G.jobs.length && P.giS?.u && P.giD?.u && P.giB?.u) { u.set([0, 0, 0, 0], O.uE0); G.step(early ? q.gi * 3 : q.gi, (day) => { this.sky(day ? 1.62 : 3, day ? 0 : 1); this.sendUbo(); }); }
@@ -436,8 +438,11 @@ export class World {
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.CULL_FACE);
     // --- прохід тіней. Коли дім і сонце на місці, у карті рухається лише листя, тож щокадру її не перемальовуємо
     const k = this.key, still = k && k[0] === s.T && k[1] === s.lift && k[2] === s.day && k[3] === H && k[4] === s.calm && !(this.props.fresh && this.rich);
-    this.key = [s.T, s.lift, s.day, H, s.calm]; this.turn = (this.turn || 0) + 1;
-    if (!still || (q.post && this.turn % 3 === 0)) {
+    this.turn = (this.turn || 0) + 1;
+    // телефон у русі оновлює тіні через кадр, а з меблями раз на чотири; щойно рух спиниться, малює точно
+    if (!still && !q.post && s.moving && k && k[3] === H && Math.abs(s.T - k[0]) < .02 && Math.abs(s.day - k[2]) < .08 && this.turn % (s.T > .9 ? 4 : 2)) u.set(this.svp, O.uSVP);
+    else if (!still || (q.post && this.turn % 3 === 0)) {
+      this.key = [s.T, s.lift, s.day, H, s.calm]; this.svp = svp;
       u.set([...LV.x, 0], O.uRight); u.set([...LV.y, 0], O.uUp); this.sendUbo();
       this.shadows(d.sun[0] > .2);
     }

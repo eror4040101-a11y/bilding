@@ -70,11 +70,12 @@ float shadow(vec3 P,vec3 N,float nl){
   vec3 p=(uSVP*vec4(P+N*(.035+.09*(1.-nl))*BIAS_K,1.)).xyz;
   if(p.x<.002||p.y<.002||p.x>.998||p.y>.998||p.z>1.) return 1.;
   float a=ign(gl_FragCoord.xy)*6.2832,s=0.,r=uSun.w;
-  for(int i=0;i<TAPS;i++){
-    float f=(float(i)+.5)/float(TAPS),t=float(i)*2.39996+a;
+  int n=FINE==0&&uSunC.r<.2?2:TAPS; // увечері сонця майже немає, досить двох проб
+  for(int i=0;i<n;i++){
+    float f=(float(i)+.5)/float(n),t=float(i)*2.39996+a;
     s+=texture(uShadow,vec3(p.xy+vec2(cos(t),sin(t))*sqrt(f)*r,p.z-.0006));
   }
-  return s/float(TAPS);
+  return s/float(n);
 }
 // x: усередині; y: до скляного фронтону; z: до стіни; w: до даху
 vec4 inHouse(vec3 P){
@@ -227,7 +228,7 @@ vec3 litS(Gi L,vec4 h,Sf s,vec3 P,vec3 G,vec3 V,float ao){
   c+=env*sp*so;
   if(gl>0.&&nl>0.&&sh>0.){vec3 H=normalize(uSun.xyz+V);float nh=sat(dot(N,H)),vh=sat(dot(V,H));vec3 F=F0+(1.-F0)*pow(1.-vh,5.);c+=uSunC.rgb*sh*nl*F*min(ggx(nh,max(r,.09))*.25/max(nl*nv+.05,.1),18.);}
 #if HQ
-  if(NIGHT>.01&&k>.01&&(FINE==1||r<.72)) for(int i=0;i<8;i++){ // відблиски ламп
+  if(NIGHT>.01&&k>.01&&(FINE==1||r<.72)) for(int i=0;i<(FINE==1?8:5);i++){ // відблиски ламп
     if(uLp[i].w<=0.) continue;vec3 d=uLp[i].xyz-P;float d2=dot(d,d);if(d2>30.) continue;vec3 l=d*inversesqrt(d2),H=normalize(l+V);float n2=dot(N,l);if(n2<=0.||dot(G,l)<=0.) continue;
     float rr=clamp(r+.05/sqrt(d2+.05),.12,1.);c+=uLc[i].rgb*uLp[i].w*(F0+(1.-F0)*pow(1.-sat(dot(V,H)),5.))*min(ggx(sat(dot(N,H)),rr)*.25/max(n2*nv+.05,.1),6.)*n2/(d2*.8+.5)*NIGHT*k*oc*rim;}
 #endif
