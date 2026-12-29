@@ -102,6 +102,18 @@ void main(){
 }`;
 export const giSources = (H, LIGHT, FULL, rays) => ({ giS: [H + FULL, H + LIGHT + TRACE + SMOOTH_FS], giD: [H + FULL, H + LIGHT + TRACE + DIRECT_FS], giB: [H + FULL, H + LIGHT + `#define RAYS ${rays}\n` + TRACE + BOUNCE_FS] });
 
+/** Дім, з якого починається сторінка, завжди той самий, тож його світло пораховане наперед (256 променів на пробу) і лежить у файлі. */
+const FIRST_HOME = (h) => h.area === 142 && h.floors === 1 && h.fac === 'larch';
+async function litFile() {
+  const r = await fetch('img/scene/light.bin'); if (!r.ok) throw new Error('light ' + r.status); let b = await r.arrayBuffer(); const z = new Uint8Array(b, 0, 2);
+  if (z[0] === 31 && z[1] === 139) b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  // заголовок: точність, розмір сітки, крок, початок, скільки кімнат і їхня яскравість; тоді маска живих проб і числа половинної точності
+  const f = new Float32Array(b, 0, 9), M = f[0], n = [f[1], f[2], f[3]], N = n[0] * n[1] * n[2], ns = f[8], L = new Float32Array(b, 36, ns * 2), at = 36 + ns * 8, bits = new Uint8Array(b, at, Math.ceil(N / 8)), live = []; for (let i = 0; i < N; i++) if (bits[i >> 3] >> (i & 7) & 1) live.push(i);
+  const K = live.length, lo = new Uint8Array(b, at + bits.length, K * 12), hi = new Uint8Array(b, at + bits.length + K * 12, K * 12), vol = [0, 1, 2, 3].map(() => new Uint16Array(N * 4));
+  for (let c = 0, o = 0; c < 12; c++) { const v = vol[c / 3 | 0], k = c % 3; let p = 0; for (let i = 0; i < K; i++, o++) { const x = lo[o] | hi[o] << 8; p = (p + ((x >> 1) ^ -(x & 1))) & 0xffff; const j = live[i] * 4; v[j + k] = p << (10 - M); if (!k) v[j + 3] = 0x3c00; } }
+  return { n, s: f[4], O: [f[5], f[6], f[7]], L, vol };
+}
+
 export class RoomLight {
   constructor(world) { this.w = world; this.fade = 0; this.jobs = []; this.key = null; this.on = world.half; const gl = world.gl; if (!this.on) return; this.fb = gl.createFramebuffer(); this.dat = gl.createTexture(); this.vox = gl.createTexture(); this.vol = {}; this.empty3D(); }
   empty3D() { const gl = this.w.gl; this.t0 = gl.createTexture(); gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_3D, this.t0); gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, 1, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); for (const u of [10, 11, 12, 13]) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_3D, this.t0); } }
@@ -109,9 +121,20 @@ export class RoomLight {
   /** Дім змінився. Поки тягнуть повзунок, світло не рахуємо: чекаємо, доки зміни вщухнуть. */
   ask4(h) { if (!this.on) return; if (!this.house) return this.set(h); this.next = h; this.when = performance.now() + 220; this.ready = false; this.fade = 0; this.jobs = []; }
   wake() { if (this.next && performance.now() > this.when) { const h = this.next; this.next = null; this.set(h); } }
-  /** Новий дім: будуємо сітку й ставимо проходи в чергу. */
+  /** Новий дім. На телефоні світло першого дому беремо готовим; не вийшло, рахуємо. */
   set(h) {
-    const w = this.w; if (!this.on) return; const gl = this.w.gl, V = voxels(h), s = this.w.q.probe, n = V.size.map((v) => Math.max(4, Math.ceil(v / s))); this.fade = 0; this.ready = false; this.house = h; this.V = V; this.n = n; this.s = s;
+    if (!this.on) return; if (this.w.q.post || this.file === false || !FIRST_HOME(h)) { this.pend = false; return this.trace(h); }
+    this.house = h; this.ready = false; this.fade = 0; this.jobs = []; this.pend = true; const mine = () => this.house === h && !this.next && this.pend;
+    (this.file ||= litFile()).then((d) => { if (mine()) this.pour(h, d); }).catch(() => { this.file = false; if (mine()) { this.pend = false; this.trace(h); } });
+  }
+  pour(h, d) {
+    const gl = this.w.gl; for (const k in this.vol) this.vol[k].forEach((t) => gl.deleteTexture(t)); this.key = 'file'; this.n = d.n; this.s = d.s; this.V = { O: d.O }; this.vol = { A: [this.tex(d.n), this.tex(d.n)], B: [this.tex(d.n), this.tex(d.n)] };
+    [...this.vol.A, ...this.vol.B].forEach((t, i) => { gl.activeTexture(gl.TEXTURE10 + i); gl.bindTexture(gl.TEXTURE_3D, t); gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, 0, d.n[0], d.n[2], d.n[1], gl.RGBA, gl.HALF_FLOAT, d.vol[i]); });
+    h.spaces.forEach((r, i) => { r.L = [d.L[i * 2], d.L[i * 2 + 1]]; }); this.pend = false; this.ready = true;
+  }
+  /** Будуємо сітку дому й ставимо проходи в чергу. */
+  trace(h) {
+    const w = this.w; const gl = this.w.gl, V = voxels(h), s = this.w.q.probe, n = V.size.map((v) => Math.max(4, Math.ceil(v / s))); this.fade = 0; this.ready = false; this.house = h; this.V = V; this.n = n; this.s = s;
     gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_3D, this.vox); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, ...V.D, 0, gl.RGBA, gl.UNSIGNED_BYTE, V.px); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_3D, p, gl.LINEAR); for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, p, gl.CLAMP_TO_EDGE);
     const key = n.join(); if (key !== this.key) { this.key = key; for (const k in this.vol) this.vol[k].forEach((t) => gl.deleteTexture(t)); this.vol = {}; for (const k of ['D', 'T', 'A', 'B']) this.vol[k] = [this.tex(n), this.tex(n)]; }
     for (const u of [10, 11, 12, 13]) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_3D, this.t0); }

@@ -95,23 +95,23 @@ function chamferBox() {
 }
 
 function noiseTexture(n = 256) {
-  const R = rng(91), lat = (fx, fy) => { const g = Float32Array.from({ length: fx * fy }, R); return (x, y) => {
-    const u = x / n * fx, v = y / n * fy, x0 = Math.floor(u), y0 = Math.floor(v), a = u - x0, b = v - y0, s = a * a * (3 - 2 * a), t = b * b * (3 - 2 * b);
-    const q = (i, j) => g[(j % fy) * fx + (i % fx)];
-    return mix(mix(q(x0, y0), q(x0 + 1, y0), s), mix(q(x0, y0 + 1), q(x0 + 1, y0 + 1), s), t);
-  }; };
+  // сходинки сітки й вага для кожного стовпця й рядка рахуються раз, а не для кожного пікселя
+  const line = (f) => { const i0 = new Int32Array(n), i1 = new Int32Array(n), w = new Float64Array(n); for (let x = 0; x < n; x++) { const u = x / n * f, k = Math.floor(u), a = u - k; i0[x] = k % f; i1[x] = (k + 1) % f; w[x] = a * a * (3 - 2 * a); } return [i0, i1, w]; };
+  const R = rng(91), lat = (fx, fy) => ({ fx, g: Float32Array.from({ length: fx * fy }, R), X: line(fx), Y: line(fy) });
+  const add = (sum, { fx, g, X: [x0, x1, sx], Y: [y0, y1, sy] }, w) => { for (let y = 0, i = 0; y < n; y++) { const a = y0[y] * fx, b = y1[y] * fx, t = sy[y]; for (let x = 0; x < n; x++, i++) { const s = sx[x], p = g[a + x0[x]], q = g[b + x0[x]], u = p + (g[a + x1[x]] - p) * s, v = q + (g[b + x1[x]] - q) * s; sum[i] += (u + (v - u) * t) * w; } } };
   const L = { r: [[lat(4, 4), .46], [lat(8, 8), .27], [lat(17, 17), .16], [lat(40, 40), .11]], g: [[lat(64, 64), .45], [lat(128, 128), .55]], b: [[lat(3, 40), .4], [lat(5, 90), .35], [lat(2, 18), .25]] };
-  const C = 13, pts = Array.from({ length: C * C }, () => [R(), R(), R()]);
+  const C = 13, pts = Array.from({ length: C * C }, () => [R(), R(), R()]), near = new Float64Array(27);
   const ch = [new Float32Array(n * n), new Float32Array(n * n), new Float32Array(n * n), new Float32Array(n * n)];
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    const i = y * n + x;
-    [L.r, L.g, L.b].forEach((l, k) => { let s = 0; for (const [f, w] of l) s += f(x, y) * w; ch[k][i] = s; });
-    const u = x / n * C, v = y / n * C, cx = Math.floor(u), cy = Math.floor(v); let d1 = 9, d2 = 9, val = 0;
-    for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) {
-      const p = pts[((cy + j + C) % C) * C + ((cx + k + C) % C)], dx = cx + k + p[0] - u, dy = (cy + j + p[1] - v) * 1.7, d = dx * dx + dy * dy;
-      if (d < d1) { d2 = d1; d1 = d; val = p[2]; } else if (d < d2) d2 = d;
+  [L.r, L.g, L.b].forEach((l, k) => { const sum = new Float64Array(n * n); for (const [f, w] of l) add(sum, f, w); ch[k].set(sum); });
+  // камінці: у кожній клітинці сітки дев'ять сусідів ті самі, збираємо їх раз
+  for (let y = 0; y < n; y++) {
+    const v = y / n * C, cy = Math.floor(v); let was = -1;
+    for (let x = 0; x < n; x++) {
+      const u = x / n * C, cx = Math.floor(u); let d1 = 9, d2 = 9, val = 0;
+      if (cx !== was) { was = cx; let q = 0; for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) { const p = pts[((cy + j + C) % C) * C + ((cx + k + C) % C)]; near[q++] = cx + k + p[0]; near[q++] = (cy + j + p[1] - v) * 1.7; near[q++] = p[2]; } }
+      for (let q = 0; q < 27; q += 3) { const dx = near[q] - u, dy = near[q + 1], d = dx * dx + dy * dy; if (d < d1) { d2 = d1; d1 = d; val = near[q + 2]; } else if (d < d2) d2 = d; }
+      ch[3][y * n + x] = val * .82 + .18 * Math.min(1, Math.sqrt(d2) - Math.sqrt(d1));
     }
-    ch[3][i] = val * .82 + .18 * Math.min(1, Math.sqrt(d2) - Math.sqrt(d1));
   }
   const px = new Uint8Array(n * n * 4);
   ch.forEach((c, k) => { let a = 9, b = -9; for (const v of c) { if (v < a) a = v; if (v > b) b = v; } for (let i = 0; i < n * n; i++) px[i * 4 + k] = 255 * (c[i] - a) / (b - a); });
@@ -149,7 +149,7 @@ const LATER = ['mesh', 'box', 'meshZ', 'meshS', 'decal', 'cell', 'giD', 'giB', '
 export class World {
   constructor(canvas, q) {
     this.cv = canvas; this.q = q;
-    const gl = this.gl = canvas.getContext('webgl2', { antialias: !q.post, alpha: false, depth: true, stencil: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !q.keep, preserveDrawingBuffer: !!q.keep });
+    const gl = this.gl = canvas.getContext('webgl2', LOOK(!q.post, q.keep));
     if (!gl) throw new Error('webgl2');
     this.half = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float');
     if (!this.half) q.ao = false;
@@ -160,8 +160,9 @@ export class World {
     this.P = {}; this.fly = []; this.deep = false; const src = sources(q);
     for (const n of q.post ? [...FIRST, ...POST] : FIRST) this.P[n] = this.program(n, ...src[n]);
     this.buildStatic(); this.props = new Props(this); this.sight = q.post ? null : new Sight(this); this.rooms = new RoomLight(this); this.env = new RoomEnv(this);
-    this.todo = [...LATER.map((n) => ({ make: () => (this.P[n] = this.program(n, ...src[n])), ok: () => this.plug(this.P[n]) })), ...this.props.tasks()];
-    this.time = 0; this.w = this.h = 0;
+    const own = q.post ? LATER : LATER.filter((n) => !n.startsWith('gi')); this.spare = q.post ? null : LATER.filter((n) => n.startsWith('gi')).map((n) => [n, src[n]]);
+    this.todo = [...own.map((n) => ({ make: () => (this.P[n] = this.program(n, ...src[n])), ok: () => { this.plug(this.P[n]); if (!q.post) this.cold.push(n); } })), ...this.props.tasks()];
+    this.time = 0; this.w = this.h = 0; this.cold = q.post ? [] : [...FIRST]; // що телефон ще жодного разу не малював
     this.maxSamples = q.post ? Math.min(4, gl.getParameter(gl.MAX_SAMPLES)) : 0;
     this.a2c = q.post ? this.maxSamples > 1 : gl.getParameter(gl.SAMPLES) > 1;
   }
@@ -196,6 +197,36 @@ export class World {
     for (;;) { const i = this.fly.findIndex((j) => (!j.when || j.when()) && this.built(j.P)); if (i < 0) break; this.fly.splice(i, 1)[0].ok(); if (performance.now() - t > 5) break; }
     while (this.fly.length < this.q.fly && this.todo.length) { const j = this.todo.shift(); j.P = j.make(); this.fly.push(j); }
     if (!this.fly.length && !this.todo.length) this.deep = true;
+  }
+
+  /** Прогрів: відеокарта вперше малює матеріал довго, тож робимо це наперед, по одному й у невидимий буфер. Повертає, чи все прогріто. */
+  heat() {
+    const gl = this.gl, P = this.props; if (!this.cold.length) return true;
+    const x = P.cells.find((c) => c.e.lod[1] || c.e.lod[0]), i = this.cold.findIndex((n) => x || !/^mesh|^clear|^decal/.test(n)); if (i < 0) return false;
+    const n = this.cold.splice(i, 1)[0], sh = /S$/.test(n), k = (this.stove ||= this.oven());
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sh ? this.fShadow : k); gl.viewport(0, 0, 4, 4); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(!/glass|clear|decal|cell/.test(n)); if (sh) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 1, 1); this.key = null; }
+    if (/glass|clear/.test(n)) { gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); } else if (n === 'decal') { gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.SRC_COLOR); } if (/Z$|W$/.test(n)) gl.colorMask(false, false, false, false); if (n === 'tuft' && this.a2c) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    this.use(n); const el = (v, c, one = 1) => { gl.bindVertexArray(v); gl.drawElementsInstanced(gl.TRIANGLES, c, gl.UNSIGNED_SHORT, 0, one); };
+    if (n.startsWith('box')) el(this.box.vao, this.box.flat); else if (/^mesh|^clear/.test(n)) { const l = x.e.lod[1] ? 1 : 0; gl.bindVertexArray(P.vao(x, l)); gl.drawElementsInstanced(gl.TRIANGLES, 3, x.e.lod[l].type, 0, 1); }
+    else if (n.startsWith('trunk')) el(this.trunk.vao, this.trunk.n); else if (n === 'grass') el(this.grass.vao, this.grass.n); else if (n === 'ground') { gl.bindVertexArray(this.ground.vao); gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0); }
+    else if (n.startsWith('tuft')) { gl.bindVertexArray(this.tuft.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1); } else if (n === 'glass') { gl.bindVertexArray(this.glass.vao); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+    else if (n === 'decal') P.drawDecals(null, false); else { gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, n === 'cell' ? 36 : 3); }
+    gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.colorMask(true, true, true, true); gl.depthMask(true); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.flush();
+    return !this.cold.length;
+  }
+  /** Програми, що рахують світло нового дому. Телефону вони потрібні, лише коли дім змінили, тож готуємо їх, поки ніхто нічого не чіпає. now: треба вже. */
+  lights(now) {
+    const gl = this.gl; if (!this.spare) return; if (!this.kits) { this.kits = this.spare.map(([n, s]) => this.program(n, ...s)); return; }
+    const K = this.kits.find((k) => !k.u); if (K) { if (!this.built(K)) return; this.plug(K); if (now) { this.P[K.name] = K; return; }
+      const f = gl.createFramebuffer(), T = [0, 1].map((i) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, 1, 1); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0); return t; });
+      gl.bindTexture(gl.TEXTURE_2D, null); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); gl.viewport(0, 0, 1, 1); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(this.empty); gl.useProgram(K.p); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(f); T.forEach((t) => gl.deleteTexture(t)); gl.flush(); this.P[K.name] = K; }
+    else this.spare = null;
+  }
+  /** Маленький буфер із тим самим згладжуванням, що й екран. */
+  oven() {
+    const gl = this.gl, f = gl.createFramebuffer(), s = gl.getParameter(gl.SAMPLES); gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+    for (const [fmt, at] of [[gl.RGBA8, gl.COLOR_ATTACHMENT0], [gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]]) { const r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, s, fmt, 4, 4); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, at, gl.RENDERBUFFER, r); }
+    return f;
   }
 
   buf(data, target = this.gl.ARRAY_BUFFER, usage = this.gl.STATIC_DRAW) { const b = this.gl.createBuffer(); this.gl.bindBuffer(target, b); this.gl.bufferData(target, data, usage); return b; }
@@ -322,11 +353,11 @@ export class World {
     u.set(h.plot, O.uPlot); this.props.set(h.props, h.spaces); this.sight?.set(h.spaces); this.rooms.ask4(h); this.env.reset(); this.key = null;
   }
   /** Чи є вже все для кімнат: програми, мікротекстури й меблі. */
-  get rich() { return this.deep && this.props.once; }
+  get rich() { return this.deep && this.props.once && !this.cold.length; }
   /** Чи ще щось готується (програми, моделі, світло). */
-  busy() { return !this.deep || !this.props.ready || !!this.rooms.jobs.length || !!this.rooms.next; }
+  busy() { return !this.deep || !!this.cold.length || !this.props.ready || !!this.rooms.pend || !!this.rooms.jobs.length || !!this.rooms.next; }
   /** Чи виглядає сцена так, як має: тоді нею можна заступити картинку. */
-  get shown() { return this.deep && this.props.ready && (!this.rooms.on || this.rooms.ready); }
+  get shown() { return this.rich && this.props.ready && (!this.rooms.on || this.rooms.ready); }
 
   resize(w, h) {
     w = Math.max(2, Math.round(w)); h = Math.max(2, Math.round(h));
@@ -378,9 +409,11 @@ export class World {
   /** Підготовка між кадрами: програми, меблі, кімнатне світло. Іде й тоді, коли сцени ще не видно. */
   prep(s) {
     const u = this.ub, O = this.off, H = this.house, q = this.q, G = this.rooms, early = !s.live, now = performance.now(), dt = Math.min(.1, (now - (this.t0 || now)) / 1000); this.t0 = now;
-    this.later(); this.props.step(early ? 24 : s.eye > 0 || s.near ? 7 : 4);
+    // поки палець веде сторінку, відеокарта потрібна кадрам: готуємо лише потроху, а в паузах наздоганяємо
+    const hold = !q.post && s.live && s.moving && !(s.T > .86 || s.eye > 0 || s.near); if (!hold) this.free = now; if (!hold || (now - this.free > 3000 && now - (this.tick || 0) > 280)) { this.tick = now; this.later(); if (this.ok) this.heat(); this.props.step(early ? 24 : s.eye > 0 || s.near ? 7 : 4); } else this.props.order();
     G.wake?.(); this.common(s); if (!G.on || !G.V) return; const P = this.P;
-    if (G.jobs.length && P.giS?.u && P.giD?.u && P.giB?.u) { u.set([0, 0, 0, 0], O.uE0); G.step(early ? q.gi * 3 : q.gi, (day) => { this.sky(day ? 1.62 : 3, day ? 0 : 1); this.sendUbo(); }); }
+    if (this.spare && (G.jobs.length || (this.rich && G.ready && s.rest > 2500))) this.lights(!!G.jobs.length);
+    if (!hold && G.jobs.length && P.giS?.u && P.giD?.u && P.giB?.u) { u.set([0, 0, 0, 0], O.uE0); G.step(early ? q.gi * 3 : q.gi, (day) => { this.sky(day ? 1.62 : 3, day ? 0 : 1); this.sendUbo(); }); }
     if (this.wane === undefined && this.rich) this.wane = early || s.T < .9 ? 0 : 1; else if (this.wane > 0) this.wane = Math.max(0, this.wane - dt / .8);
     G.read(); if (G.ready && this.deep) G.fade = Math.min(1, G.fade + (early ? 1 : dt * 2.2));
   }
@@ -523,12 +556,13 @@ export class World {
   }
 }
 
-/** Назва відеокарти, якщо браузер її каже. */
-function gpuName() {
+const LOOK = (antialias, keep) => ({ antialias, alpha: false, depth: true, stencil: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !keep, preserveDrawingBuffer: !!keep });
+/** Назва відеокарти, якщо браузер її каже. own: полотно самої сцени, щоб телефон не створював відеоконтекст двічі. */
+function gpuName(own) {
   try {
-    const gl = document.createElement('canvas').getContext('webgl2', { powerPreference: 'high-performance' });
+    const gl = own ? own.getContext('webgl2', LOOK(true)) : document.createElement('canvas').getContext('webgl2', { powerPreference: 'high-performance' });
     const e = gl.getExtension('WEBGL_debug_renderer_info'), name = String(gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    if (!own) gl.getExtension('WEBGL_lose_context')?.loseContext();
     return name;
   } catch { return ''; }
 }
@@ -538,10 +572,11 @@ const WEAK = /HD Graphics [2-5]\d{3}|PowerVR|Mali-(4|T|G3|G5[12])|Adreno \(TM\) 
 
 export const TIERS = ['high', 'mid', 'low'];
 /** Рівень якості за пристроєм. Якщо він усе одно не встигає, сторінка сама спускається нижче. */
-export function pickQuality(force) {
+export function pickQuality(force, cv) {
   let t = force;
   if (!TIERS.includes(t)) {
-    const gpu = gpuName(), hand = Math.min(screen.width, screen.height) < 820 || matchMedia('(pointer: coarse)').matches;
+    // телефон завжди малює без проміжних буферів, тож його відеоконтекст відомий наперед
+    const hand = Math.min(screen.width, screen.height) < 820 || matchMedia('(pointer: coarse)').matches, gpu = gpuName(hand ? cv : null);
     if (WEAK.test(gpu)) t = 'low';
     else if (hand) t = /Apple/.test(gpu) || (navigator.hardwareConcurrency || 4) >= 6 ? 'mid' : 'low';
     else t = SHARED.test(gpu) ? 'mid' : 'high';

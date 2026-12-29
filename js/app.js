@@ -355,7 +355,7 @@ const pace = { gaps: [], rest: [], skip: 30, vs: 16.7, swap: false, n: 0, calm: 
 const FLOOR = { high: .85, mid: .7, low: .55 };
 const pick = (a, k) => a.sort((x, y) => x - y)[Math.floor(a.length * k)];
 function keepPace(gap) {
-  if (!S.live || world.rooms.jobs.length) { pace.skip = 12; pace.gaps = []; return; } // поки рахується кімнатне світло, темп не міряємо
+  if (!S.live || (world.rooms.jobs.length && !S.moving)) { pace.skip = 12; pace.gaps = []; return; } // поки рахується кімнатне світло, темп не міряємо
   if (pace.skip > 0) { pace.skip--; return; }
   const g = pace.gaps; g.push(gap);
   if (g.length < (pace.n < 3 ? 18 : 40) && !(g.length >= 8 && g.reduce((a, b) => a + b, 0) > 700)) return; // на початку вирішуємо швидше
@@ -370,12 +370,15 @@ function keepPace(gap) {
 function wake() { active = performance.now(); }
 
 // різкість: поки камера рухається, малюємо легше; зупинилась, домальовуємо в повній роздільності екрана
-const SHARP = { high: 2, mid: 2.75, low: 2.25 }, still = { key: '', at: 0 };
+const SHARP = { high: 2, mid: 2.75, low: 2.25 }, still = { key: '', at: 0, finger: false, scroll: 0 };
+for (const [n, v] of [['touchstart', true], ['touchend', false], ['touchcancel', false]]) addEventListener(n, (e) => { still.finger = v || e.touches.length > 0; }, { passive: true });
 const fine = () => Math.min(devicePixelRatio || 1, SHARP[world.q.tier]);
 function rest(now) {
   const c = S.cam, key = [...c.pos, ...c.tgt, c.fov, ...c.shift, S.T, S.lift, S.day, S.night, S.eye].map((v) => v.toFixed(3)).join();
   if (key !== still.key) { still.key = key; still.at = now; }
-  const on = S.live && !world.busy() && now - still.at > 300 && fine() > view.scale * 1.06;
+  // на телефоні між двома рухами пальця різкий кадр не починаємо: він дорогий і затримав би наступний рух
+  const pc = world.q.post; S.rest = now - still.at; S.moving = !pc && S.rest < 140;
+  const on = S.live && !world.busy() && (view.sharp || (now - still.at > (pc ? 300 : 650) && !(still.finger && !pc))) && now - still.at > 0 && fine() > view.scale * 1.06;
   if (on !== view.sharp) { view.sharp = on; pace.skip = Math.max(pace.skip, 4); world.resize(view.w * (on ? fine() : view.scale), view.h * (on ? fine() : view.scale)); return true; }
   return false;
 }
@@ -386,7 +389,8 @@ function frame(now) {
   const a = story.getBoundingClientRect(), b = calc.getBoundingClientRect(), h = innerHeight;
   const m = tour.on ? 'tour' : a.bottom > 0 ? 'story' : b.top < h && b.bottom > 0 ? 'calc' : '';
   togglePlan(a.bottom, h);
-  if (!m) { mode = m; return; }
+  // розділ без 3D: саме час тихо доготувати те, що знадобиться калькулятору
+  if (!m) { mode = m; if (live && S.live && !world.q.post && now - still.scroll > 350 && world.rich && world.rooms.ready) world.lights(false); return; }
   const fresh = m !== mode;
   let cur = null;
   if (m === 'story') { if (fresh) { mode = 'x'; } cur = stepStory(dt); } else if (m === 'tour') { S.cam = tour.step(dt, now); S.T = tour.full ? 1 : PACK[cfg.pack].T; S.day = tour.day; S.night = tour.night * smooth(.9, .98, S.T); S.lift = tour.lift; S.clear = true; S.eye = tour.eye; S.glow = tour.mode === 'walk' ? .4 : 1 - .55 * tour.lift; } else stepCalc(dt, fresh);
@@ -395,14 +399,14 @@ function frame(now) {
   if (!live) { if (dt < .1 && pace.rest.length < 120) pace.rest.push(dt * 1000); drawStill(...(cur || [{ id: 'calc' }, 0])); return; }
   S.near = tour.on; world.prep(S); if (!S.live) return; if (world.busy()) active = now;
   // поки все готувалось, темп міг просісти: коли готово, пробуємо повну роздільність іще раз
-  else if (!pace.calm) { pace.calm = true; const full = Math.min(devicePixelRatio || 1, world.q.dpr); if (view.scale < full) { view.scale = full; pace.n = 0; pace.gaps = []; size(); } }
+  else if (!pace.calm) { pace.calm = true; const full = world.fit || Math.min(devicePixelRatio || 1, world.q.dpr); if (view.scale < full) { view.scale = full; pace.n = 0; pace.gaps = []; size(); } }
   // коли нічого не рухається, вистачає тридцяти кадрів: лише вітер у кронах
   const idle = now - active > 1800, swap = rest(now);
   if (idle && now - lastDraw < 32 && !fresh && !swap) return;
   if (reduced && idle && !dirty && !fresh && !swap) return;
   // повний кадр дорогий: наступний починаємо, коли відеокарта впоралась із попереднім і трохи відпочила
   const pc = world.q.post, gone = now - lastDraw;
-  if (view.sharp && !swap) { const ms = world.cost(); if (ms === null || gone < (pc ? Math.max(idle ? 56 : 28, ms * (idle ? 2.4 : 1.7)) : Math.max(idle ? 70 : 40, ms * (idle ? 4 : 2)))) { if (m === 'tour') tour.after(now); return; } } // телефон у спокої відпочиває, щоб не грітись
+  if (view.sharp && !swap) { const ms = world.cost(); if (!pc && ms > 60 && now - still.at > 1000) { if (m === 'tour') tour.after(now); return; } if (ms === null || gone < (pc ? Math.max(idle ? 56 : 28, ms * (idle ? 2.4 : 1.7)) : Math.max(idle ? 70 : 40, ms * (idle ? 4 : 2)))) { if (m === 'tour') tour.after(now); return; } } // телефон у спокої відпочиває, щоб не грітись
   if (!pc && !fresh && !swap && gone < 10) return; // екран на 120 Гц: телефону досить шістдесяти кадрів
   const gap = now - lastDraw; lastDraw = now; dirty = false;
   if (idle || fresh || view.sharp || gap > 900) pace.skip = Math.max(pace.skip, 2); else keepPace(gap);
@@ -427,19 +431,28 @@ function fail() {
 }
 /** Запускає сцену. Удруге викликається з простішим рівнем: нова готується поруч, поки стара ще працює, і плавно її заступає. */
 function boot(tier) {
-  const old = world, was = canvas, cv = old ? was.cloneNode() : was; let w, since = 0;
+  const old = world, was = canvas, cv = old ? was.cloneNode() : was; let w, since = 0, tuned = 0, tries = 0, best = 1e9, one = 0;
+  // телефон: поки на екрані ще картинка, малюємо кілька пробних кадрів і одразу беремо роздільність, яку він тягне в русі
+  const tune = (w) => {
+    const top = Math.min(devicePixelRatio || 1, w.q.dpr), ms = tries ? w.cost() : 0; if (ms === null && performance.now() - w.t1 < 900) return false;
+    const shots = [1, 1, 3, 1, 3][tries]; // один кадр і три поспіль: різниця без затримки самого вимірювання
+    if (tries === 2 || tries === 4) one = ms ?? 900; else if (tries > 2) best = Math.min(best, Math.max(1, ((ms ?? 900) - one) / 2));
+    if (shots && S.cam && !(tries > 2 && one > 250)) { tries++; if (tries === 1) w.resize(view.w * top, view.h * top); const t = performance.now(); for (let k = 0; k < shots; k++) w.render(S); w.t1 = t; w.mark(); return false; }
+    tuned = w.fit = clamp(top * Math.sqrt(13 / best), top * FLOOR[w.q.tier], top); w.best = best; root.dataset.pace = `${w.q.tier} ${best.toFixed(1)} ${tuned.toFixed(2)}`; return true;
+  };
   const giveUp = () => { if (old) cv.remove(); else fail(); };
   if (old) { pace.swap = true; cv.classList.remove('is-live'); was.after(cv); }
-  try { w = new World(cv, pickQuality(tier)); w.props.set(house.props, house.spaces); } catch { giveUp(); return; }
+  try { w = new World(cv, pickQuality(tier, cv)); w.props.set(house.props, house.spaces); } catch { giveUp(); return; }
   cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (cv === canvas) fail(); });
   const wait = () => {
     try {
       if (!w.ready()) { w.props.step(16); setTimeout(wait, 24); return; }
       if (w.house !== house) w.setHouse(house);
+      if (!old && !w.q.post && !tuned) { if (w.cold.length && !w.hot) { w.heat(); w.hot = !w.cold.some((n) => !/^mesh|^clear|^decal/.test(n)); setTimeout(wait, 0); return; } if (!tune(w)) { setTimeout(wait, 6); return; } }
       if (old) { since ||= performance.now(); w.prep(S); if (!w.shown && performance.now() - since < 15000) { setTimeout(wait, 16); return; } }
     } catch (e) { console.warn(e); giveUp(); return; }
     if (pace.rest.length > 12) pace.vs = clamp(pick(pace.rest, .3), 6, 34);
-    world = w; canvas = cv; view.scale = Math.min(devicePixelRatio || 1, w.q.dpr); pace.gaps = []; pace.skip = 30; pace.swap = false; pace.n = 0; pace.calm = !!old;
+    world = w; canvas = cv; view.scale = tuned || Math.min(devicePixelRatio || 1, w.q.dpr); tuned = 0; pace.gaps = []; pace.skip = 30; pace.swap = false; pace.n = 0; pace.calm = !!old;
     live = true; root.classList.add('has-3d'); size(); wake(); pillShow();
     const on = () => { S.live = true; pace.skip = 30; requestAnimationFrame(() => requestAnimationFrame(() => cv.classList.add('is-live'))); };
     if (old) { on(); setTimeout(() => { was.remove(); old.dispose(); }, 1200); return; }
@@ -452,7 +465,7 @@ function boot(tier) {
 
 // ---------------------------------------------------------------- події
 addEventListener('resize', () => { size(); wake(); });
-addEventListener('scroll', () => { wake(); tone(); pillShow(); }, { passive: true });
+addEventListener('scroll', () => { still.scroll = performance.now(); wake(); tone(); pillShow(); }, { passive: true });
 if (matchMedia('(pointer: fine)').matches && !reduced) addEventListener('pointermove', (e) => { parallax.tx = e.clientX / innerWidth * 2 - 1; parallax.ty = e.clientY / innerHeight * 2 - 1; wake(); }, { passive: true });
 
 const top = $('#top'), TONES = [[story, 'scene'], [$('#deal'), 'light'], [calc, 'scene'], [$('#pay'), 'light'], [$('#projects'), 'light'], [$('#report'), 'light'], [$('#faq'), 'light'], [$('#form'), 'dark'], [$('#contacts'), 'dark']];
@@ -495,15 +508,18 @@ for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEve
 pad.addEventListener('keydown', (e) => { const d = { ArrowLeft: [-.14, 0], ArrowRight: [.14, 0], ArrowUp: [0, .09], ArrowDown: [0, -.09] }[e.key]; if (d && e.target === pad) { e.preventDefault(); turn(...d); } });
 $('#watch').addEventListener('click', () => jump('site', .05));
 
-// готові проєкти: ціни рахує та сама модель
+// готові проєкти: ціни рахує та сама модель. Картки стоять одразу, а числа дораховуємо по одному, коли сторінка вільна
 const HOMES = {
   hut: { name: 'Хатина', area: 72, floors: 1, fac: 'graphite' }, bir: { name: 'Бір', area: 142, floors: 1, fac: 'larch' },
   tower: { name: 'Вежа', area: 184, floors: 2, fac: 'graphite' }, manor: { name: 'Садиба', area: 240, floors: 1, fac: 'white' },
 };
-$('#projects-list').innerHTML = Object.entries(HOMES).map(([id, h]) => {
-  const e = makeHouse(h).est.pack.full;
-  return `<li><button class="home" type="button" data-home="${id}"><span class="home__pic"><img src="img/scene/h-${id}.jpg" alt="Дім «${h.name}», ${h.area} м², ${facText(h)}" width="1200" height="750" loading="lazy"></span><span class="home__row"><b>${h.name} ${h.area}</b><i>${uah(e.total)}</i></span><span class="home__meta">${h.area}\u00a0м², ${FLOORS[h.floors]}, ${facText(h)}. ${weeksText(e.weeks)} до ключів.</span><span class="home__go">Відкрити в калькуляторі</span></button></li>`;
-}).join('');
+$('#projects-list').innerHTML = Object.entries(HOMES).map(([id, h]) => `<li><button class="home" type="button" data-home="${id}"><span class="home__pic"><img src="img/scene/h-${id}.jpg" alt="Дім «${h.name}», ${h.area} м², ${facText(h)}" width="1200" height="750" loading="lazy"></span><span class="home__row"><b>${h.name} ${h.area}</b><i data-price>\u00a0</i></span><span class="home__meta">${h.area}\u00a0м², ${FLOORS[h.floors]}, ${facText(h)}. <span data-weeks>28\u00a0тижнів</span> до ключів.</span><span class="home__go">Відкрити в калькуляторі</span></button></li>`).join('');
+const spare = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 2500 }) : (f) => setTimeout(f, 200);
+function priceHomes([id, ...rest] = Object.keys(HOMES)) {
+  const e = makeHouse(HOMES[id]).est.pack.full, b = $(`[data-home="${id}"]`);
+  b.querySelector('[data-price]').textContent = uah(e.total); b.querySelector('[data-weeks]').textContent = weeksText(e.weeks);
+  if (rest.length) spare(() => priceHomes(rest));
+}
 
 // форма
 const form = $('#lead'), who = $('#name'), phone = $('#phone'), done = $('#done');
@@ -520,4 +536,4 @@ $('#again').addEventListener('click', () => { form.reset(); form.hidden = false;
 // ---------------------------------------------------------------- старт
 buildLine(); fillNumbers(); fillCalc(); tone(); size(); stepStory(0); togglePlan(story.getBoundingClientRect().bottom, innerHeight);
 requestAnimationFrame(frame);
-requestAnimationFrame(() => setTimeout(boot, 30, new URLSearchParams(location.search).get('q')));
+requestAnimationFrame(() => setTimeout(() => { boot(new URLSearchParams(location.search).get('q')); setTimeout(() => spare(() => priceHomes()), 600); }, 30));

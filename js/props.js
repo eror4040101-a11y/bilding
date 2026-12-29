@@ -13,7 +13,9 @@ class Crew {
   get text() { return document.getElementById('forge')?.textContent.trim(); }
   hire() {
     const s = this.text, w = s ? new Worker(this.url ||= URL.createObjectURL(new Blob([s], { type: 'text/javascript' }))) : new Worker(new URL('./forge.js', import.meta.url), { type: 'module' });
-    w.load = 0; w.onmessage = (e) => { const j = this.jobs.get(e.data.id); w.load--; this.jobs.delete(e.data.id); if (!e.data.fail) this.out.push([j, e.data]); else if (j.art) this.load(() => this.out.push([j, this.local(j)])); else this.fall(j); }; // старі айфони не малюють поза сторінкою: сам аркуш картинок зробимо тут w.onerror = (e) => { e.preventDefault?.(); this.fall(); };
+    w.load = 0; w.onmessage = (e) => { const j = this.jobs.get(e.data.id); w.load--; this.jobs.delete(e.data.id); if (!e.data.fail) this.out.push([j, e.data]); else if (j.art) this.load(() => this.out.push([j, this.local(j)])); else this.fall(j); };
+    // вище: старі айфони не малюють поза сторінкою, тож сам аркуш картинок робимо тут
+    w.onerror = (e) => { e.preventDefault?.(); this.fall(); };
     this.all.push(w); return w;
   }
   /** Потоків немає або щось пішло не так: решту рахуємо на сторінці, по одній речі за кадр. */
