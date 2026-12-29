@@ -352,8 +352,8 @@ export class World {
   setHouse(h) {
     const gl = this.gl; this.house = h;
     gl.bindVertexArray(null);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.box.inst); gl.bufferData(gl.ARRAY_BUFFER, h.boxes, gl.DYNAMIC_DRAW); this.box.n = h.count;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.glass.b); gl.bufferData(gl.ARRAY_BUFFER, h.glass, gl.DYNAMIC_DRAW); this.glass.n = h.glass.length / 8;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.box.inst); gl.bufferData(gl.ARRAY_BUFFER, h.boxes, gl.STATIC_DRAW); this.box.n = h.count;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.glass.b); gl.bufferData(gl.ARRAY_BUFFER, h.glass, gl.STATIC_DRAW); this.glass.n = h.glass.length / 8;
     const u = this.ub, O = this.off;
     u.fill(0, O.uV0, O.uRect + 24);
     h.vols.forEach((v, i) => {
@@ -443,7 +443,7 @@ export class World {
     if (!hold) { this.later(); if (this.ok) this.heat(); this.props.step(early ? 24 : s.rush ? 9 : s.eye > 0 || s.near ? 7 : 4); }
     else if (now - (this.tick || 0) > (need ? 60 : 160)) { this.tick = now; if (this.cold.length && this.turn & 1) this.heat(); else this.later(true); this.props.step(need ? 3 : 1); } else this.props.order();
     G.wake?.(); this.common(s); if (!G.on || !G.V) return; const P = this.P;
-    if (this.spare && (G.jobs.length || (this.rich && G.ready && s.rest > 2500))) this.lights(!!G.jobs.length);
+    if (this.spare && (G.jobs.length || (this.rich && G.ready && s.rest > 2500 && !s.show))) this.lights(!!G.jobs.length);
     if (!hold && G.jobs.length && P.giS?.u && P.giD?.u && P.giB?.u) { u.set([0, 0, 0, 0], O.uE0); G.step(early ? q.gi * 3 : s.rush ? q.gi * 2 : q.gi, (day) => { this.sky(day ? 1.62 : 3, day ? 0 : 1); this.sendUbo(); }); }
     if (this.wane === undefined && this.rich) this.wane = early || s.T < .9 ? 0 : 1; else if (this.wane > 0) this.wane = Math.max(0, this.wane - dt / .8);
     G.read(); if (G.ready && (q.post ? this.deep : this.rich)) G.fade = Math.min(1, G.fade + (early ? 1 : dt * 2.2));

@@ -59,13 +59,14 @@ ul, ol { list-style: none; padding: 0; }
 .still.is-on { opacity: 1; }
 .film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity .6s; pointer-events: none; }
 .film.is-off { opacity: 0; }
+.cut { position: absolute; inset: 0; background: var(--night); opacity: 0; pointer-events: none; } .cut.is-on { animation: flash .8s ease-out; }
 .scene { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .9s; }
 .scene.is-live { opacity: 1; }
 .veil { position: absolute; inset: 0; opacity: var(--veil, 1); background: linear-gradient(80deg, rgba(8, 12, 18, .78) 4%, rgba(8, 12, 18, .5) 30%, rgba(8, 12, 18, 0) 58%); }
 
 /* ---------------------------------------------------------------- історія */
 main { position: relative; z-index: 1; }
-.story { position: relative; height: 1040vh; color: #fff; }
+.story { position: relative; height: 100vh; height: 100svh; color: #fff; }
 .story__pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
 .hero, .act, .rewind, .finale { position: absolute; left: var(--gap); opacity: 0; visibility: hidden; transition: opacity .3s, transform .5s var(--ease), visibility 0s .3s; }
 .hero.is-on, .act.is-on, .rewind.is-on, .finale.is-on { opacity: 1; visibility: visible; transform: none; transition: opacity .35s, transform .6s var(--ease), visibility 0s; }
@@ -79,7 +80,8 @@ main { position: relative; z-index: 1; }
 .hero__go { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; }
 .rewind, .finale { font-weight: 650; font-size: clamp(2.4rem, 5.4vw, 5.4rem); line-height: .98; letter-spacing: -.028em; bottom: calc(var(--plan) + 9vh); max-width: 12ch; text-shadow: 0 2px 30px rgba(8, 12, 18, .55); }
 .finale { max-width: none; }
-.finale .btn { margin-top: 24px; font-size: 1.0625rem; letter-spacing: 0; line-height: 1.2; text-shadow: none; }
+.finale__go { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; margin-top: 24px; font-size: 1.0625rem; letter-spacing: 0; line-height: 1.2; }
+.finale .btn { font-size: 1.0625rem; letter-spacing: 0; line-height: 1.2; text-shadow: none; }
 
 .act { bottom: calc(var(--plan) + 28px); width: 384px; padding: 24px 26px 22px; background: var(--paper); color: var(--ink); border-radius: var(--r); transform: translateY(26px); display: grid; grid-template-columns: 1fr auto; align-items: baseline; }
 .act h2 { font-size: 2.35rem; }
@@ -101,7 +103,7 @@ main { position: relative; z-index: 1; }
 .act__pack b { color: var(--ink); font-weight: 600; }
 
 /* графік: 28 тижнів як 28 вікон */
-.plan { position: fixed; inset: auto 0 0; z-index: 5; min-height: var(--plan); padding: 12px var(--gap) max(12px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: clamp(20px, 3.4vw, 56px); background: var(--ink); color: #fff; transition: transform .5s var(--ease), visibility 0s; }
+.plan { position: fixed; inset: auto 0 0; z-index: 5; min-height: var(--plan); padding: 12px var(--gap) max(12px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: clamp(18px, 2.6vw, 44px); background: var(--ink); color: #fff; transition: transform .5s var(--ease), visibility 0s; }
 .plan.is-off { transform: translateY(101%); visibility: hidden; transition: transform .4s ease-in, visibility 0s .4s; }
 .plan__week { display: flex; align-items: baseline; gap: 8px; color: #c4cad0; }
 .plan__week b { font-size: 2.6rem; line-height: 1; font-weight: 650; letter-spacing: -.02em; min-width: 1.16em; text-align: center; color: #fff; }
@@ -116,6 +118,11 @@ main { position: relative; z-index: 1; }
 .plan__paid b { color: #fff; font-weight: 600; }
 .plan__paid > span { display: block; }
 .plan__paid i { font-style: normal; }
+.plan__ctl { display: flex; gap: 8px; }
+.ctl { width: 48px; height: 48px; display: grid; place-items: center; border-radius: var(--r); background: #2b323a; transition: background .2s, transform .16s var(--ease); } .ctl:active, .skipper:active { transform: scale(.95); }
+.ctl svg { width: 20px; fill: #fff; } .ctl path { display: none; } .ctl[data-state=on] .on, .ctl[data-state=off] .off, .ctl[data-state=end] .end { display: block; }
+.skipper { height: 48px; padding: 0 20px; border-radius: var(--r); box-shadow: inset 0 0 0 1.5px #6d767f; color: #fff; font-weight: 600; text-align: center; white-space: nowrap; transition: background .2s, transform .16s var(--ease); }
+@media (hover: hover) { .ctl:hover { background: #3a434c; } .skipper:hover { background: #2b323a; } }
 
 /* ---------------------------------------------------------------- світлі розділи */
 .sheet { position: relative; z-index: 2; background: var(--ground); padding: clamp(72px, 10vw, 152px) var(--gap); }
@@ -352,9 +359,10 @@ main, .foot { transition: opacity .35s; }
 .doc h2 { font-size: 2rem; } .doc p { margin-top: 14px; } .doc form { margin-top: 22px; }
 
 /* ---------------------------------------------------------------- вужчі екрани */
-@media (max-width: 1240px) { .tel { display: none; } .plan__paid i { display: none; } .plan__paid { min-width: 8.5rem; } .plan__line { gap: 8px; } .plan__line li { min-width: 50px; } }
+@media (max-width: 1240px) { .tel { display: none; } .plan__paid i { display: none; } .plan__paid { min-width: 8.5rem; } .plan { gap: 18px; } .plan__line { gap: 6px; } .plan__line li { min-width: 0; } .plan__line button { font-size: .875rem; letter-spacing: -.01em; } .plan__week span:last-child { display: none; } .plan__paid { min-width: 0; } .skipper { padding: 0 14px; } }
+@media (max-width: 1240px) and (min-width: 961px) { .plan__line button:not(.is-now) { color: transparent; } .plan__line button { white-space: nowrap; } .plan__line li:last-child button { display: flex; flex-direction: column; align-items: flex-end; } .plan__line li:last-child .cells { width: 100%; } }
 @media (max-width: 960px) {
-  :root { --top: 60px; --plan: 92px; }
+  :root { --top: 60px; --plan: 140px; }
   .burger { display: grid; place-content: center; gap: 7px; width: 44px; height: 44px; margin-right: -10px; }
   .burger i { width: 24px; height: 2px; background: currentColor; transition: transform .3s var(--ease); }
   .burger[aria-expanded=true] i:nth-of-type(1) { transform: translateY(4.5px) rotate(45deg); }
@@ -374,6 +382,7 @@ main, .foot { transition: opacity .35s; }
   .plan { grid-template-columns: 1fr auto; gap: 8px 16px; padding-block: 10px max(12px, env(safe-area-inset-bottom)); }
   .plan__week { grid-row: 1; min-width: 0; } .plan__week b { font-size: 1.7rem; }
   .plan__paid { grid-row: 1; grid-column: 2; font-size: 1rem; min-width: 0; } .plan__paid > span { display: inline; } .plan__paid i { display: none; }
+  .plan__ctl { grid-column: 1 / -1; } .ctl, .skipper { height: 44px; } .skipper { flex: 1; }
   .plan__line { grid-column: 1 / -1; gap: 6px; } .plan__line li { min-width: 0; } .plan__line button { font-size: 0; padding: 4px 0; } .cells { gap: 2px; margin: 0; } .cells i { height: 14px; border-radius: 1px; }
   .deal, .report, .faq, .ask__in, .own__in, .pay__head, .pay__foot, .foot__main { grid-template-columns: 1fr; }
   .deal { min-height: 100vh; }
@@ -410,13 +419,14 @@ main, .foot { transition: opacity .35s; }
   :root { --top: 52px; --plan: 54px; }
   .hero { max-width: 23rem; bottom: calc(var(--plan) + 14px); } .hero h1 { font-size: 3.1rem; } .hero__sub { margin: .7rem 0 .9rem; font-size: 1rem; line-height: 1.35; } .hero__go .btn { min-height: 44px; }
   .act { right: auto; width: 326px; }
-  .plan { grid-template-columns: auto 1fr auto; padding-block: 8px; } .plan__line { grid-column: 2; grid-row: 1; } .plan__paid { grid-column: 3; }
+  .plan { grid-template-columns: auto 1fr auto auto; padding-block: 8px; } .plan__line { grid-column: 2; grid-row: 1; } .plan__paid { grid-column: 3; } .plan__ctl { grid-column: 4; grid-row: 1; } .plan__ctl :is(.ctl, .skipper) { height: 38px; padding: 0 12px; } .plan__ctl .ctl { width: 38px; padding: 0; }
   .calc__pin { grid-template-columns: 1fr minmax(318px, 45%); grid-template-rows: 1fr; }
   .panel { align-self: stretch; max-height: none; border-radius: 14px 0 0; padding: 8px 14px 10px; } .panel h2 { display: none; } .tabs { margin-top: 0; }
   .field { min-height: 128px; margin-top: 8px; } .total { margin: 8px 0; } .total__sum { font-size: 1.6rem; } .panel .btn { min-height: 44px; }
   .packs span, .facs span { padding-block: 6px; }
   .deal { min-height: 0; }
 }
+@media (max-width: 400px) { .tools { gap: 5px; } .tools .tool { padding: 0 8px; font-size: .8125rem; } }
 @media (max-width: 420px) { .plan__week span:last-child { display: none; } .hero__go .more { display: none; } .hero__go .btn { width: 100%; } .top .btn { font-size: .9375rem; } }
 
 @media (prefers-reduced-motion: reduce) {
