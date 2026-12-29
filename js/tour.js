@@ -138,11 +138,11 @@ export function makeTour(env) {
     } else if (z <= 1) { if (t.piv) t.tpiv = env.fit(t.az, t.el, t.lift, frameBox()).o; } else if (t.piv) t.tpiv = mix3(env.fit(t.az, t.el, t.lift, frameBox()).o, t.tpiv || t.piv, (z - 1) / (t.tzoom - 1 || 1));
     t.tzoom = z;
   }
-  /** touch: ведуть пальцем. Екран телефона вузький, тож той самий рух повертає вдвічі далі, ніж мишка. */
+  /** touch: ведуть пальцем. Екран телефона вузький, тож той самий рух повертає втричі далі, ніж мишка. */
   function look(dx, dy, touch) {
     if (t.mode === 'orbit') { t.taz -= dx * .0052; t.tel = clamp(t.tel + dy * .0042, .02, 1.4); return; }
     if (t.path) t.path.free = true;
-    const k = t.cam.fov * PI / 180 / view.h * 1.15; t.tyaw += dx * k * (touch ? 2.1 : 1); t.tpitch = clamp(t.tpitch + dy * k * (touch ? 1.4 : 1), -1.35, 1.35);
+    const k = t.cam.fov * PI / 180 / view.h * 1.15; t.tyaw += dx * k * (touch ? 3.2 : 1); t.tpitch = clamp(t.tpitch + dy * k * (touch ? 1.8 : 1), -1.35, 1.35);
   }
   const pts = new Map(); let gap = 0, moved = 0, tap = null, hover = null;
   const lens = () => { const [a, b] = [...pts.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
