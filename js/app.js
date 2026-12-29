@@ -732,7 +732,7 @@ function drawTagArt() {
   put2(tagEls.cabin, 768, 192, 0, 256); put2(tagEls.site, 640, 480, 256, 768); const N = house.name, H = N.p[1] + N.s[1] / 2, e = tagEls.snow, g = (e.width = 780, e.height = Math.round(780 * H / N.s[0]), e.getContext('2d', { willReadFrequently: true })), bh = 780 * N.s[1] / N.s[0]; g.fillStyle = '#17130f'; for (const x of [.12, .855]) g.fillRect(780 * x, bh * .8, 20, e.height); g.drawImage(art, 0, 0, 1024, 256, 0, 0, 780, bh); g.fillStyle = 'rgba(12,18,32,.16)'; g.fillRect(0, 0, 780, bh);
 }
 function drawSign() { try { drawTagArt(); world?.poster(signArt(brand, { area: cfg.area, floors: cfg.floors, weeks: weeksText(house.est.pack.full.weeks) })); dirty = true; } catch {} }
-function setBrand(b) { brand = { ...brand, ...b }; paintBrand(brand); drawSign(); $('#own-link').value = linkFor(brand); wake(); }
+function setBrand(b) { brand = { ...brand, ...b }; paintBrand(brand); fitLogo(); drawSign(); $('#own-link').value = linkFor(brand); wake(); }
 $('#own-colors').innerHTML = COLORS.map(([c, n]) => `<label><input type="radio" name="kolir" value="${c}"${c === brand.color ? ' checked' : ''}><span style="--c:#${c}"><em class="sr">${n}</em></span></label>`).join('');
 $('#own').addEventListener('input', (e) => { if (e.target.id === 'own-name') setBrand({ name: clean(e.target.value) || OWN }); else if (e.target.name === 'kolir') setBrand({ color: e.target.value }); ownAfter(); });
 function ownAfter() { $('#own-after').hidden = brand.name === OWN && brand.color === AMBER && !brand.logo; for (const i of $$('#own-colors input')) i.checked = i.value === brand.color; }
@@ -745,7 +745,13 @@ $('#own-logo').addEventListener('change', async (e) => {
 $('#own-logo-off').addEventListener('click', () => { setBrand({ logo: null, color: readBrand().color }); logoNote.textContent = logoSaid; $('#own-logo-text').textContent = 'Додати логотип'; $('#own-logo-off').hidden = true; ownAfter(); $('#own-logo').focus(); });
 $('#own-form').addEventListener('submit', (e) => { e.preventDefault(); seek('site', .3); });
 if (brand.name !== OWN) { $('#own-name').value = brand.name; $('#own-after').hidden = false; }
-setBrand({}); document.fonts?.ready.then(() => { if (live) drawSign(); });
+/** Довга назва компанії в шапці: зменшуємо літери, а якщо й цього мало, ставимо у два рядки. Обрізаної назви клієнт бачити не має. */
+function fitLogo() {
+  const e = $('.logo span'); e.style.fontSize = ''; e.classList.remove('is-two'); if (!e.clientWidth) return; let s = parseFloat(getComputedStyle(e).fontSize); const cut = () => e.scrollWidth > e.clientWidth + 1 || (e.classList.contains('is-two') && e.offsetHeight > s * 2.3 + 2);
+  if (brand.name.includes(' ') && brand.name.length > 14) while (cut() && s > 17) e.style.fontSize = `${--s}px`; else while (cut() && s > 12) e.style.fontSize = `${s -= .5}px`;
+  if (cut()) { e.classList.add('is-two'); while (cut() && s > 12) e.style.fontSize = `${s -= .5}px`; }
+}
+addEventListener('resize', fitLogo); setBrand({}); document.fonts?.ready.then(() => { fitLogo(); if (live) drawSign(); });
 
 // посилання на свій дім
 const say = (e, t) => { const was = e.textContent; e.textContent = t; setTimeout(() => (e.textContent = was), 2200); };

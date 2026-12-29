@@ -41,7 +41,7 @@ ul, ol { list-style: none; padding: 0; }
 
 /* ---------------------------------------------------------------- шапка */
 .top { position: fixed; inset: 0 0 auto; z-index: 10; height: var(--top); padding: 0 var(--gap); display: flex; align-items: center; gap: 28px; color: #fff; transition: background .3s, color .3s; }
-.top::before { content: ''; position: absolute; inset: 0 0 -40px; z-index: -1; background: linear-gradient(rgba(10, 14, 19, .62), rgba(10, 14, 19, 0)); pointer-events: none; transition: opacity .3s; }
+.top::before { content: ''; position: absolute; inset: 0 0 -40px; z-index: -1; background: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAA4CAYAAAA8YJLsAAAAe0lEQVR42hXE0QbCAAAAwEXEaNJERCIiIhERkYiIREREIiIiERGJiIhERPSvuXu4IIziXxBG8VcfvfXSUw/dddNVF5110lEH7bXTVhuttdJSC80101QTjTXSUAP11VNXHbXVUlMN1VVTVRWVVVJRBeWVU1YZpRUqpaQSf6vRGrRtvcz8AAAAAElFTkSuQmCC) 0 0 / 100% 100% no-repeat; pointer-events: none; transition: opacity .3s; }
 .top[data-tone=light] { background: var(--ground); color: var(--ink); }
 .top[data-tone=dark] { background: #10161d; }
 .top[data-tone=light]::before, .top[data-tone=dark]::before { opacity: 0; }
@@ -63,7 +63,9 @@ ul, ol { list-style: none; padding: 0; }
 .cut { position: absolute; inset: 0; background: var(--night); opacity: 0; pointer-events: none; } .cut.is-on { animation: flash .8s ease-out; }
 .scene { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .9s; }
 .scene.is-live { opacity: 1; }
-.veil { position: absolute; inset: 0; opacity: .999; will-change: opacity; background: linear-gradient(80deg, rgba(8, 12, 18, .78) 4%, rgba(8, 12, 18, .5) 30%, rgba(8, 12, 18, 0) 58%); }
+/* Градієнти першого екрана лежать готовими картинками, а рамка кнопки складена з двох заливок: у браузері з порожнім кешем (Telegram)
+   кожен новий спосіб малювання спершу збирається по 0,2 с, і відео на цей час завмирало. */
+.veil { position: absolute; inset: 0; opacity: .999; will-change: opacity; background: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAAA2CAYAAAA4T5zSAAAFa0lEQVR42u2aaXNUVRRFoyJucCNyUEwQEUXUiGDEAQEjqDgQQQQVMSCIOCCTOCCaiDglMYCoJAYQlWCIohIMaFQGCRCGv+XtqpOqU69uN4nd6dcvdT/0+/pu1brde9XeXQTKP6B0gPIHKO2gHATlN1D2g/ITKC2g7AXlB1B2g7ILlCZQGkH5GpRtoGwFpR6UOlA+A+VjUD4EpQqUd0F5E5Q1oLwOysugvAjKYlCeA+VpUOaC8gQoj4LyECgPgDLFneseUO4E5XZ3nltBuQmU6905rgXlGlDEvf8KUAaDcql770WgFCXpU6QA/lIAhwyAXxTAPgPgOwWwwwD4UgFsNgA+AWUTKNUK4C1Q1iqAV0BZBsoLoCwE5RlQnlIAj4HysAKY6s51rwKY4M5TqgDGuHOMUgDD3fuHgnI5KAPdey9OIoAjCuBPBfC7u3EHFMDPCuBHd/P2KIBvFcA37gZuVwBfKIDP3U2sUQAfgfIBKBtAeRuUN0BZCcqroLykAJ4H5VkFMBuUxxXAdFCmKYBJ7lJMBOU2UMa5y3ADKNeBUuwuwVWgXKkALgPlkqQC+FsBHDYAflUArQbA9wpgpwHwlQLYYgB8agC8B8o7CmAVKK8pgCWgVCqAeaDMUQAzQZkByv3uXJPdN/Mud6Y7FMDN7iw3KoASd4arFQDdu5FUAEcVQIcB0KYA9hsAzQpgtwHQoAC2GQC1CiCVAxtBeV8BrANltQJYDspSUBaBsgCU+aA8CcosUB4B5UEFcJ+7GHcrgPHuQtyiAEa7izBSAQxzF2CIy6BB7udvQFIBRIO4zRPEzSaId2oQN5gg3qJBXBsJ4hSA9SaIV5ggXmSCOAWgQoM4BaBcgzgFoEyDOAVgrAniESaIByUxiFOPY5EgbvcEcYsniJs8QVzvCeIqE8RrTBB3m9DCDCY01ZjQBGNCY4wJDTcmNDCpAI54TOiAx4T2eExou8eEaiImtMGY0MoMJjTbmNB0Y0KTjAmNMyZUnHQTSj2O59mEVhkTWmJMaJ4xoZnGhCZnMKESY0JMogl1AzjqMaE2jwk1e0yowWNCtcaENhoTWmdMaLkxoQXGhGZlMKHxxoRGGxMaZkxoQNIA/OsxoXaPCbV4TKjJY0L1aUxovTGhFT00oXJjQmXGhMYaExqRZBOyAHprQrs8JrQ1jQlVZTChaCVRYYK43FQSZaaSSGdCiaskUo8THhPKppK4kAlFK4nFJojnmkqiJyYUrSQGJy2ILYBoEB/0BPFeTxA3eoK4LhLE1SaI15pKYpmpJNKZULSSKDVBPMpUEkNNJZE4AMcjlcQhTyWxz1NJ7PBUEpszVBI9MaFoJTHNBPFEU0n0CxNKPTojJtSRBxOKVhKVJojnmCCeYSqJdCYUrSQSZULdAKJBfNgTxK05rCRWmyBeaiqJ+aaSSGdC0UpipAniIaaSSAyAkwrgWBhn4gOQaxMK40wvAJyKBHGuKom6MM70HECnx4TCOJMnAKd7aEJhnOlDACezqCTCOJMlgC6PCRXiODOlP44zFsCJMM7EA+BMH5pQb/6mku04U5zESsIC6AzjTHwATkcqiTDO5BHA2RyYUBhnsgTQlYNKoimMM/8PwDkFcCqMM/EB8JlQGGfyBOB8JIjDOBMDgLMeEwrjTAwAwjgTI4CuMM7EByBqQn09zlTncJwpTfI4YwGcCeNMfAB6a0J9Pc5U5nCcKWgTsgB6W0m0hnEm9wDCOBMjgHNhnCkMAGGciQnA+TyMMzVhnLkwgDDOxAggjDMFACCMMzECCONMAQAI40yMADJVEvn+m0q240xJEioJH4AwzhQIgEIcZyr62ziTDkAYZ2IEkMtKojGMM5k//wFICiqIZoG25QAAAABJRU5ErkJggg==) 0 0 / 100% 100% no-repeat; }
 
 /* перші три секунди нижні розділи ще не малюємо: усі сили на відео */
 .is-fresh main > section:not(.story), .is-fresh .foot { content-visibility: hidden; contain-intrinsic-size: auto 100vh; }
@@ -79,7 +81,7 @@ main { position: relative; z-index: 1; }
 .hero h1 { font-size: clamp(3.4rem, 8.2vw, 8.6rem); line-height: .9; letter-spacing: -.035em; }
 .hero h1 span { white-space: nowrap; }
 .for { display: inline-block; margin-bottom: 1.1rem; padding: 7px 13px; border-radius: 6px; background: rgba(10, 14, 19, .72); color: #dfe4e8; } .for b { color: #fff; font-weight: 650; }
-.logo { min-width: 0; } .top .btn, .top .burger { flex: none; white-space: nowrap; } .logo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .logo svg { flex: none; }
+.logo { min-width: 0; } .top .btn, .top .burger { flex: none; white-space: nowrap; } .logo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .logo span.is-two { white-space: normal; line-height: 1.08; hyphens: auto; } .logo svg { flex: none; }
 .rewind--w { max-width: 9ch; }
 .hero__sub { margin: 1.5rem 0 2rem; max-width: 34ch; font-size: clamp(1.1rem, 1.35vw, 1.35rem); line-height: 1.42; color: #e6eaee; }
 .hero__go { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; }
@@ -126,8 +128,9 @@ main { position: relative; z-index: 1; }
 .plan__ctl { display: flex; gap: 8px; }
 .ctl { width: 48px; height: 48px; display: grid; place-items: center; border-radius: var(--r); background: #2b323a; transition: background .2s, transform .16s var(--ease); } .ctl:active, .skipper:active { transform: scale(.95); }
 .ctl svg { width: 20px; fill: #fff; } .ctl path { display: none; } .ctl[data-state=on] .on, .ctl[data-state=off] .off, .ctl[data-state=end] .end { display: block; }
-.skipper { height: 48px; padding: 0 20px; border-radius: var(--r); box-shadow: inset 0 0 0 1.5px #6d767f; color: #fff; font-weight: 600; text-align: center; white-space: nowrap; transition: background .2s, transform .16s var(--ease); }
-@media (hover: hover) { .ctl:hover { background: #3a434c; } .skipper:hover { background: #2b323a; } }
+.skipper { position: relative; isolation: isolate; height: 48px; padding: 0 20px; border-radius: var(--r); background: #5a636c; color: #fff; font-weight: 600; text-align: center; white-space: nowrap; transition: background .2s, transform .16s var(--ease); }
+.skipper::before { content: ''; position: absolute; inset: 2px; z-index: -1; border-radius: calc(var(--r) - 2px); background: var(--ink); transition: background .2s; }
+@media (hover: hover) { .ctl:hover { background: #3a434c; } .skipper:hover::before { background: #2b323a; } }
 
 /* ---------------------------------------------------------------- світлі розділи */
 .sheet { position: relative; z-index: 2; background: var(--ground); padding: clamp(72px, 10vw, 152px) var(--gap); }
@@ -397,7 +400,7 @@ main, .foot { transition: opacity .35s; }
   .menu.is-open { visibility: visible; opacity: 1; transform: none; transition: opacity .2s, transform .3s var(--ease), visibility 0s; }
   .menu a { font-size: 1.5rem; padding: 12px 0; background: none; }
   .top.is-open, .top.is-open[data-tone=light] { background: #10161d; color: #fff; }
-  .veil { background: linear-gradient(0deg, rgba(8, 12, 18, .86) 12%, rgba(8, 12, 18, .5) 42%, rgba(8, 12, 18, 0) 66%); }
+  .veil { background-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAACACAYAAADK+QP0AAAArUlEQVR42t3EoWpCAQAAwBcMBsuEhQXDwsKKwbCwsGCwGBYMBsOKwWBYWDAYBiKCiCCCiCCCiCCCiCBjIIIMQQSRgQhjPyP3D0u7cEE4Eg2C/1tIYUV0pWvdKKZb3elecSX0oEc9KamU0npWRlnl9KK8CirqVW8qqax3VVRVTXU11FRLbXXUVU99DTTUSGNNNNVMcy201Ic+tdJaG31pq532Ouiob5101o9+/7ALvbZBzbg9PH4AAAAASUVORK5CYII=); }
   .hero { right: var(--gap); max-width: 34rem; bottom: calc(var(--plan) + 24px); }
   .hero h1 { font-size: clamp(3.3rem, 16vw, 6rem); }
   .hero__sub { margin: 1rem 0 1.25rem; font-size: 1.0625rem; }
@@ -454,6 +457,7 @@ main, .foot { transition: opacity .35s; }
   .deal { min-height: 0; }
 }
 @media (max-width: 400px) { .tools { gap: 5px; } .tools .tool { padding: 0 8px; font-size: .8125rem; } }
+@media (max-width: 385px) { .top { gap: 12px; } .top .btn { padding: 0 11px; font-size: .875rem !important; } .logo { gap: 6px; } .logo svg { width: 20px; } }
 @media (max-width: 420px) { .plan__week span:last-child { display: none; } .hero__go .more { display: none; } .hero__go .btn { width: 100%; } .top .btn { font-size: .9375rem; } }
 
 @media (prefers-reduced-motion: reduce) {
