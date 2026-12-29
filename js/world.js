@@ -417,7 +417,7 @@ export class World {
     if (this.spare && (G.jobs.length || (this.rich && G.ready && s.rest > 2500))) this.lights(!!G.jobs.length);
     if (!hold && G.jobs.length && P.giS?.u && P.giD?.u && P.giB?.u) { u.set([0, 0, 0, 0], O.uE0); G.step(early ? q.gi * 3 : q.gi, (day) => { this.sky(day ? 1.62 : 3, day ? 0 : 1); this.sendUbo(); }); }
     if (this.wane === undefined && this.rich) this.wane = early || s.T < .9 ? 0 : 1; else if (this.wane > 0) this.wane = Math.max(0, this.wane - dt / .8);
-    G.read(); if (G.ready && this.deep) G.fade = Math.min(1, G.fade + (early ? 1 : dt * 2.2));
+    G.read(); if (G.ready && (q.post ? this.deep : this.rich)) G.fade = Math.min(1, G.fade + (early ? 1 : dt * 2.2));
   }
   /** Спільне для всіх проходів: момент будівництва, дах, ліс перед домом. */
   common(s) { const u = this.ub, O = this.off, H = this.house; u.set([s.T, s.lift || 0, s.grow ?? smooth(.905, .985, s.T), smooth(.6, .68, s.T) * (1 - smooth(0, .5, s.lift || 0))], O.uAnim); u.set([s.calm ? 1 : 0, s.clear ? H.radius : 0, H.center[0], H.center[2]], O.uMisc); u[O.uCam + 3] = s.time; }
