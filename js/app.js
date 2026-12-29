@@ -545,6 +545,7 @@ function boot(tier) {
   const wait = () => {
     try {
       if (!w.ready()) { w.props.step(16); setTimeout(wait, 24); return; }
+      if (!old && !w.q.post && w.quiet()) { setTimeout(wait, 50); return; } // телефон: прогрів і вимірювання лише після ролика
       if (w.house !== house) w.setHouse(house);
       if (!old && !w.q.post && !tuned) { if (w.cold.length && !w.hot) { w.heat(); w.hot = !w.cold.some((n) => !/^mesh|^clear|^decal/.test(n)); setTimeout(wait, 0); return; } if (!tune(w)) { setTimeout(wait, 6); return; } }
       if (old) { since ||= performance.now(); w.prep(S); if (!w.shown && performance.now() - since < 15000) { setTimeout(wait, 16); return; } }
