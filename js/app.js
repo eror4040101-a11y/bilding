@@ -236,25 +236,48 @@ let sp = 0, shownPaid = -1, mode = '', last = 0, active = 0, on = 'hero';
 function segAt(p) { let s = SEG[0]; for (const x of SEG) if (p >= x.from) s = x; return [s, clamp((p - s.from) / s.len)]; }
 
 // ---------------------------------------------------------------- показ: будівництво йде саме, з нашою швидкістю
-// Гортання на нього не впливає, тож навантаження завжди однакове. Не встигає пристрій: показ трохи сповільнюється, а не смикається.
-const PACE = { hero: 1.5, rewind: 2.7, site: 2.4, slab: 3.6, walls: 6.2, roof: 4.6, warm: 4.6, inside: 4.2, keys: 3.2, winter: 4.8, enter: 5.2 }; // секунд на розділ
-const STOPS = [['site', .9, 1.2], ['slab', .9, 1.3], ['walls', .9, 1.3], ['roof', .9, 1.5], ['warm', .9, 1.5], ['inside', .9, 1.4], ['keys', .93, 1.5], ['winter', .8, 2.4], ['enter', 1, 0]].map(([id, f, rest]) => ({ id, p: seg(id).from + seg(id).len * f, rest }));
-const show = { on: !reduced, v: 0, rest: 0, end: false, go: false, hero: 0, hold: .35, dead: false, key: '' };
-/** Перший екран: чекаємо, доки дограє ролик і підхопить жива сцена. */
-function heroReady() { if (show.dead) return !reel.on || reel.over || reel.el.currentTime >= FILM.len; return live && S.live && !reel.on && reel.live < 0 && reel.hand <= 0; }
+// Увесь показ знято цією ж сценою у відео (img/scene/film*.mp4): воно рушає одразу й іде рівно на будь-якому телефоні.
+// Жива сцена вантажиться, коли показ скінчився або людина пішла далі, і грає той самий розклад для іншого дому чи без відео.
+const PACE = { hero: .5, rewind: 1, site: .8, slab: 1.2, walls: 2.1, roof: 1.55, warm: 1.55, inside: 1.4, keys: 1.05, winter: 1.7, enter: 1.8 }; // секунд на розділ
+const STOPS = [['site', .9, .45], ['slab', .9, .45], ['walls', .9, .45], ['roof', .9, .5], ['warm', .9, .5], ['inside', .9, .5], ['keys', .93, .5], ['winter', .8, .9], ['enter', 1, 0]].map(([id, f, rest]) => ({ id, p: seg(id).from + seg(id).len * f, rest }));
+/** Крок показу: розгін, рівний хід, м'яка зупинка на етапі. Однаковий для відео й живої сцени. */
+function stride(q, dt, go) {
+  const next = STOPS.find((x) => x.p > q.p + .01); if (!next) { q.end = true; return; } let want = 0;
+  if (go) { if (q.rest > 0) { q.rest -= dt; return; } const s = segAt(q.p)[0]; want = Math.min(s.len / PACE[s.id], (next.p - q.p) * 4.6 + 2); }
+  q.v += (want - q.v) * (1 - Math.exp(-dt * (want ? 6.5 : 9))); if (!want && q.v < .3) { q.v = 0; return; }
+  q.p = Math.min(next.p, q.p + q.v * dt); if (next.p - q.p < .3) { q.p = next.p; q.v = 0; q.rest = next.rest; if (next === STOPS[STOPS.length - 1]) q.end = true; }
+}
+// розклад відео: вступ (політ і розбір на шари), коротка мить тиші, далі показ. Число на кожен кадр
+const OPEN = 6.2, CALM = .25, FPS = 30, ROLL = [0]; { const q = { p: 0, v: 0, rest: 0, end: false }; while (!q.end && ROLL.length < 3000) { stride(q, 1 / FPS, true); ROLL.push(q.p); } }
+const rollLen = OPEN + CALM + (ROLL.length - 1) / FPS;
+const rollAt = (t) => { const i = clamp((t - OPEN - CALM) * FPS, 0, ROLL.length - 1), k = Math.floor(i); return mix(ROLL[k], ROLL[Math.min(k + 1, ROLL.length - 1)], i - k); };
+const rollTime = (p) => { const i = ROLL.findIndex((v) => v >= p); return OPEN + CALM + (i < 0 ? ROLL.length - 1 : i) / FPS; };
+
+const show = { on: !reduced, p: 0, v: 0, rest: 0, end: false, go: false, hero: 0, hold: .35, dead: false, key: '' };
+const reelEl = $('#film'), reel = { el: reelEl, on: !!reelEl, over: false, hand: 0, live: -1, board: 0, tall: innerWidth / innerHeight < .8, seen: false };
+if (reelEl) { reelEl.addEventListener('ended', () => { reel.over = true; ignite(); }); reelEl.addEventListener('error', () => dropReel(), true); }
+/** Прибрати відео: його заступила жива сцена, або воно не завантажилось. */
+function stopReel() { reel.live = -1; if (!reel.on) return; reel.on = false; const e = reel.el; e.classList.add('is-off'); tagsOff(); setTimeout(() => { e.pause(); e.remove(); }, 700); }
+function dropReel() { if (reel.on) { stopReel(); ignite(); } }
+/** Чи грає зараз відео: тоді відеокарту не займаємо. */
+const reelBusy = () => reel.on && !reel.over && !reel.el.paused;
+let lit = false;
+/** Час вантажити живу сцену. */
+function ignite() { if (lit) return; lit = true; boot(new URLSearchParams(location.search).get('q')); }
+
+/** Жива сцена: чекаємо, доки вона готова, і граємо той самий розклад. */
 function advance(dt, seen) {
-  dt = Math.min(dt, .05); const next = STOPS.find((x) => x.p > sp + .01);
-  if (!show.go) { if (show.on && seen && heroReady()) { show.hero += dt; if (show.hero > show.hold) show.go = true; } if (!show.go) return; }
-  if (!next || show.end) { show.end = true; return; }
-  let want = 0; // бажана швидкість
-  if (show.on && seen) {
-    if (show.rest > 0) { show.rest -= dt; return; }
-    if (next.id === 'inside' && live && !world.rich && sp >= STOPS[4].p - .02) return; // кімнати ще готуються: чекаємо на тихому кадрі
-    const s = segAt(sp)[0]; want = Math.min(s.len / PACE[s.id], (next.p - sp) * 1.9 + .8);
-  }
-  show.v += (want - show.v) * (1 - Math.exp(-dt * (want ? 2.6 : 5))); if (!want && show.v < .3) { show.v = 0; return; }
-  sp = Math.min(next.p, sp + show.v * dt); active = performance.now();
-  if (next.p - sp < .15) { sp = next.p; show.v = 0; show.rest = next.rest; if (next === STOPS[STOPS.length - 1]) show.end = true; }
+  dt = Math.min(dt, .05); show.p = sp;
+  if (!show.go) { if (show.on && seen && (show.dead || (live && S.live && reel.live < 0 && reel.hand <= 0))) { show.hero += dt; if (show.hero > show.hold) show.go = true; } if (!show.go) return; }
+  if (show.end) return; if (live && !world.rich && sp >= STOPS[4].p - .02 && sp < STOPS[5].p) return; // кімнати ще готуються: чекаємо на тихому кадрі
+  const was = sp; stride(show, dt, show.on && seen); sp = show.p; if (sp !== was) active = performance.now();
+}
+/** Відео: де ми за розкладом, туди й картки. */
+function follow(seen) {
+  const v = reel.el; if (!v.isConnected) return dropReel(); const want = show.on && seen && !document.hidden && !reel.over;
+  if (want && v.paused) v.play()?.catch((e) => { if (e.name !== 'AbortError') dropReel(); }); else if (!want && !v.paused && !reel.over) v.pause();
+  if (v.currentTime > .05) reel.seen = true; else if (!reel.over && want && performance.now() > 7000) return dropReel(); // повільна мережа: не чекаємо
+  const t = reel.over ? rollLen : v.currentTime; reel.t = t; sp = rollAt(t); show.end = reel.over; show.go = t > OPEN; active = performance.now();
 }
 const playBtn = $('#play'), skipBtn = $('#skip');
 function showUi() {
@@ -262,56 +285,72 @@ function showUi() {
 }
 /** Монтажна склейка: коротке затемнення замість стрибка камери. */
 function flashCut() { const e = $('#cut'); e.classList.remove('is-on'); void e.offsetWidth; e.classList.add('is-on'); }
+const sameHome = () => cfg.area === 142 && cfg.floors === 1 && cfg.fac === 'larch';
 /** Перейти до розділу й грати звідти. */
 function seek(id, f = .02) {
-  stopReel(); flashCut(); const s = seg(id); sp = s.from + s.len * f; Object.assign(show, { on: true, v: 0, rest: 0, end: false, go: true }); shownPaid = -1; wake(); showUi();
+  const s = seg(id), p = s.from + s.len * f, q = reel.on && reel.el.seekable, far = q && q.length ? q.end(q.length - 1) : 0; if (reel.on && (!sameHome() || far < rollTime(p))) { stopReel(); ignite(); } // інший дім або відео не вміє перемотувати: граємо наживо flashCut(); Object.assign(show, { on: true, v: 0, rest: 0, end: false, go: true }); shownPaid = -1; sp = p;
+  if (reel.on) { reel.over = false; reel.el.currentTime = rollTime(p); reel.el.play()?.catch(() => {}); } else reel.live = -1; wake(); showUi();
   if (story.getBoundingClientRect().bottom < innerHeight * .9) scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
 }
 playBtn.addEventListener('click', () => { if (show.end) return seek('rewind'); show.on = !show.on; if (show.on && !show.go && live) show.hold = 0; wake(); showUi(); });
-skipBtn.addEventListener('click', () => { $('#deal').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' }); if (!show.end) setTimeout(() => { stopReel(); sp = LEN; Object.assign(show, { go: true, end: true, v: 0, rest: 0 }); showUi(); }, reduced ? 0 : 900); });
+skipBtn.addEventListener('click', () => { $('#deal').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' }); });
 
-function stepStory(dt) {
-  const seen = story.getBoundingClientRect().bottom > innerHeight * .45 && !tour.on; advance(dt, seen); showUi();
-  const [s, f] = segAt(sp), isStage = !!ST[s.id];
-  const g = isStage ? clamp(f / .8) : s.id === 'rewind' ? smooth(.04, .96, f) : f;
+/** Стан сцени в цю мить показу: етап, світло, сніг, камера. */
+function pose(p) {
+  const [s, f] = segAt(p), g = ST[s.id] ? clamp(f / .8) : s.id === 'rewind' ? smooth(.04, .96, f) : f;
   S.T = mix(s.T[0], s.T[1], g); S.day = mix(s.day[0], s.day[1], s.id === 'keys' ? smooth(0, .8, f) : g); S.night = mix(s.night[0], s.night[1], s.id === 'keys' ? smooth(.1, .8, f) : g); S.lift = 0;
   S.win = s.id === 'winter' ? smooth(0, .62, f) : s.id === 'enter' || s.id === 'hero' ? 1 : s.id === 'rewind' ? 1 - smooth(.04, .42, f) : 0; S.sunK = 0; S.ex = 0;
-  S.clear = false; S.cam = frameCam(track(sp), sp > FLY.at ? FLY.D : 0); S.glow = s.id === 'enter' ? 1 - .72 * smooth(.5, .95, f) : 1; S.eye = s.id === 'enter' ? smooth(.5, .88, f) : 0; // заходимо: око звикає до кімнати
+  S.clear = false; S.cam = frameCam(track(p), p > FLY.at ? FLY.D : 0); S.glow = s.id === 'enter' ? 1 - .72 * smooth(.5, .95, f) : 1; S.eye = s.id === 'enter' ? smooth(.5, .88, f) : 0; // заходимо: око звикає до кімнати
+  return [s, f];
+}
+/** Кадр відео t секунд від початку: ним знімали, за ним же ставимо вивіски поверх. */
+function rollPose(t) { const r = pose(rollAt(t)); if (t < OPEN) S.cam = filmFrame(t * FILM.len / OPEN); return r; }
+function stepStory(dt) {
+  const seen = story.getBoundingClientRect().bottom > innerHeight * .45 && !tour.on; if (reel.on) follow(seen); if (!reel.on) advance(dt, seen); showUi();
+  const [s, f] = pose(sp), isStage = !!ST[s.id];
   stage.style.setProperty('--veil', (s.id === 'hero' ? 1 : s.id === 'rewind' ? mix(1, narrow.matches ? .5 : .35, smooth(0, .4, f)) : s.id === 'enter' ? smooth(.55, .8, f) * .75 : s.id === 'winter' ? smooth(.25, .4, f) * .55 : narrow.matches ? .35 : 0).toFixed(3));
   // яка картка на екрані
-  const card = s.id === 'winter' ? (f > .30 && f < .93 ? 'winter' : '') : s.id === 'hero' ? (f < .7 ? 'hero' : '') : s.id === 'rewind' ? (f > .1 && f < .84 ? 'rewind' : '') : s.id === 'enter' ? (f > .6 ? 'enter' : '') : f > .03 && f < .975 ? s.id : '';
+  const card = s.id === 'winter' ? (f > .30 && f < .93 ? 'winter' : '') : s.id === 'hero' ? (f < .7 ? 'hero' : '') : s.id === 'rewind' ? (f > .06 && f < .84 ? 'rewind' : '') : s.id === 'enter' ? (f > .6 ? 'enter' : '') : f > .03 && f < .975 ? s.id : '';
   if (card !== on) { acts[on]?.classList.remove('is-on'); acts[card]?.classList.add('is-on'); on = card; }
   if (isStage) acts[s.id].classList.toggle('is-done', f >= .8);
-  playReel(s, dt);
-  S.board = brand.name === OWN ? 0 : s.id === 'hero' ? reel.board : s.id === 'winter' ? 1 : 0;
+  if (reel.on) drawTags(s, f); else playReel(s, dt);
+  S.board = brand.name === OWN ? 0 : s.id === 'hero' ? reel.board : 0;
   hud(s, dt);
   return [s, f];
 }
 
-// ---------------------------------------------------------------- ролик: перші секунди, поки жива сцена вантажиться
-const reelEl = $('#film'), reel = { el: reelEl, on: !!reelEl, over: false, hand: 0, live: -1, board: 0, tall: innerWidth / innerHeight < .8 };
-if (reelEl) { reelEl.addEventListener('ended', () => { reel.over = true; }); reelEl.addEventListener('error', () => stopReel(), true); if (reelEl.ended) reel.over = true; }
-/** Прибрати ролик: людина пішла далі, він не завантажився або його вже заступила жива сцена. */
-function stopReel() { reel.live = -1; if (!reel.on) return; reel.on = false; const e = reel.el; e.classList.add('is-off'); setTimeout(() => { e.pause(); e.remove(); }, 700); }
-/** Чи ще тримаємо ролик на екрані. */
-function reelHolds() {
-  if (!reel.on) return false; if (scrollY > innerHeight * .5 || tour.on || !reel.el.isConnected) { stopReel(); return false; }
-  if (!reel.over && reel.el.currentTime < .05 && performance.now() > 5200) { stopReel(); return false; } // повільна мережа: не чекаємо
-  return !reel.over && reel.el.currentTime < FILM.len;
-}
-/** Останній кадр ролика очима живої камери: ролик заповнює екран з обрізкою, тож кут і зсув рахуємо так само. */
-function reelEnd() {
-  const W = view.w, H = view.h, [w, h] = reel.tall ? [720, 1560] : [1600, 900]; view.w = w; view.h = h; const c = filmFrame(FILM.len); view.w = W; view.h = H; S.ex = 0; const A = W / H, B = w / h;
-  return A <= B ? { ...c, shift: [c.shift[0] * B / A, c.shift[1]] } : { ...c, fov: deg(tan(c.fov) * B / A), shift: [c.shift[0], c.shift[1] * A / B] };
-}
+// ---------------------------------------------------------------- відео очима живої камери
+const FRAME = () => (reel.tall ? [720, 1560] : [1600, 900]);
+/** Порахувати камеру так, ніби екран має пропорції відео. */
+function inFrame(fn) { const W = view.w, H = view.h; [view.w, view.h] = FRAME(); const c = fn(); view.w = W; view.h = H; return c; }
+/** Кадр відео заповнює екран з обрізкою: та сама обрізка кутом і зсувом живої камери. */
+function cropCam(c) { const A = view.w / view.h, [w, h] = FRAME(), B = w / h; return A <= B ? { ...c, shift: [c.shift[0] * B / A, c.shift[1]] } : { ...c, fov: deg(tan(c.fov) * B / A), shift: [c.shift[0], c.shift[1] * A / B] }; }
 const mixCam = (a, b, k) => ({ pos: a.pos.map((v, i) => mix(v, b.pos[i], k)), tgt: a.tgt.map((v, i) => mix(v, b.tgt[i], k)), fov: mix(a.fov, b.fov, k), shift: a.shift.map((v, i) => mix(v, b.shift[i], k)) });
 function playReel(s, dt) {
-  if (s.id !== 'hero') { reel.live = -1; reel.hand = 0; reel.board = Math.max(0, reel.board - dt * 2); return; }
-  if (reel.live >= 0) { // ролик не доїхав, та сама сцена наживо
-    if (scrollY > innerHeight * .5) reel.live = -1; else { reel.live += dt; if (reel.live >= FILM.len) reel.live = -1; else { S.cam = filmFrame(reel.live); active = performance.now(); return; } }
+  if (reel.hand > 0) { reel.hand = Math.max(0, reel.hand - dt / 1.5); const k = 1 - reel.hand, c = S.cam, v = cropCam(inFrame(() => frameCam(track(sp), sp > FLY.at ? FLY.D : 0))); S.cam = mixCam(v, c, k * k * (3 - 2 * k)); active = performance.now(); }
+  if (s.id !== 'hero') { reel.live = -1; reel.board = Math.max(0, reel.board - dt * 2); return; }
+  if (reel.live >= 0) { // відео не доїхало: вступ грає та сама сцена наживо
+    if (scrollY > innerHeight * .5) reel.live = -1; else { reel.live += dt * FILM.len / OPEN; if (reel.live >= FILM.len) reel.live = -1; else { S.cam = filmFrame(reel.live); active = performance.now(); return; } }
   }
-  if (reel.hand > 0) { reel.hand = Math.max(0, reel.hand - dt / 1.5); const k = 1 - reel.hand; S.cam = mixCam(reelEnd(), S.cam, k * k * (3 - 2 * k)); active = performance.now(); }
-  if (live && S.live && !reel.on && reel.board < 1) { reel.board = Math.min(1, reel.board + dt / 1.1); active = performance.now(); }
+  if (live && S.live && reel.board < 1) { reel.board = Math.min(1, reel.board + dt / 1.1); active = performance.now(); }
+}
+// вивіски з назвою компанії лежать поверх відео: чотири кути щита рахуємо тією ж камерою
+const tagEls = Object.fromEntries(['cabin', 'site', 'snow'].map((k) => [k, $(`#tag-${k}`)]));
+function tagsOff() { for (const e of Object.values(tagEls)) e.hidden = true; }
+function pin(e, c, b, g, y0) { // b: місце, поворот, розмір; g: наскільки виріс; y0: від землі чи від середини
+  const f0 = c.tgt.map((v, i) => v - c.pos[i]), L = Math.hypot(...f0), F = f0.map((v) => v / L), rl = Math.hypot(F[0], F[2]), R = [-F[2] / rl, 0, F[0] / rl], U = [R[1] * F[2] - R[2] * F[1], R[2] * F[0] - R[0] * F[2], R[0] * F[1] - R[1] * F[0]], t = tan(c.fov), [fw, fh] = FRAME(), asp = fw / fh, k = Math.max(view.w / fw, view.h / fh), cs = Math.cos(b.yaw), sn = Math.sin(b.yaw), Q = [];
+  for (const [u, v] of [[-.5, .5], [.5, .5], [.5, -.5], [-.5, -.5]]) {
+    const x = u * b.s[0], y = y0 === undefined ? b.p[1] + v * b.s[1] * g : (v + .5) * y0 * g, d = [b.p[0] + x * cs + sn * .04 - c.pos[0], y - c.pos[1], b.p[2] - x * sn + cs * .04 - c.pos[2]], z = dot(d, F); if (z < .5) { e.hidden = true; return; }
+    Q.push([view.w / 2 + (dot(d, R) / (z * t * asp) + c.shift[0]) * fw * k / 2, view.h / 2 - (dot(d, U) / (z * t) + c.shift[1]) * fh * k / 2]);
+  }
+  const [a, q, r, s] = Q, x1 = q[0] - r[0], x2 = s[0] - r[0], X = a[0] - q[0] + r[0] - s[0], y1 = q[1] - r[1], y2 = s[1] - r[1], Y = a[1] - q[1] + r[1] - s[1], D = x1 * y2 - x2 * y1, G = (X * y2 - x2 * Y) / D, H = (x1 * Y - X * y1) / D, w = e.width, h = e.height;
+  const M = [(q[0] - a[0] + G * q[0]) / w, (q[1] - a[1] + G * q[1]) / w, 0, G / w, (s[0] - a[0] + H * s[0]) / h, (s[1] - a[1] + H * s[1]) / h, 0, H / h, 0, 0, 1, 0, a[0], a[1], 0, 1]; e.hidden = false; e.style.transform = `matrix3d(${M.map((v) => v.toFixed(6)).join()})`;
+}
+function drawTags(s, f) {
+  const c = inFrame(() => (reel.t < OPEN ? filmFrame(reel.t * FILM.len / OPEN) : frameCam(track(sp), sp > FLY.at ? FLY.D : 0))); S.ex = 0; const T = S.T, [cab, gr] = house.signs, N = house.name;
+  for (const [e, b] of [[tagEls.cabin, cab], [tagEls.site, gr]]) { const g = smooth(.029, .035, T) * (1 - smooth(b.out - .012, b.out, T)); if (g < .02 || s.id === 'hero') e.hidden = true; else { pin(e, c, b, g); e.style.filter = `brightness(${(S.day < 1 ? mix(.93, 1, S.day) : mix(1, .8, S.day - 1)).toFixed(2)})`; } }
+  const snow = brand.name === OWN ? 0 : s.id === 'hero' ? smooth(OPEN - 1.1, OPEN - .35, reel.t) : s.id === 'rewind' ? 1 - smooth(.02, .14, f) : 0;
+  if (snow < .02) tagEls.snow.hidden = true; else pin(tagEls.snow, c, N, snow, N.p[1] + N.s[1] / 2);
 }
 
 const liveEl = { blocks: $('[data-live=blocks]'), week: $('[data-live=week]'), word: $('[data-live=weekword]'), paid: $('[data-live=paid]') };
@@ -445,7 +484,7 @@ function showStill(name) {
 }
 function drawStill(s, f) {
   if (mode === 'calc') return showStill({ box: 'roof', warm: 'warm', full: cfg.floors > 1 ? 'h-tower' : 'h-bir' }[cfg.pack]);
-  if (s.id === 'hero' && reel.on) return;
+  if (reel.on) return;
   showStill(s.id === 'rewind' ? (f < .5 ? 'hero' : 'site') : s.id === 'enter' && f < .5 ? 'hero' : PICS[s.id]);
 }
 
@@ -502,7 +541,7 @@ function frame(now) {
   const dt = Math.min(.1, (now - last) / 1000 || .016); last = now;
   const a = story.getBoundingClientRect(), b = calc.getBoundingClientRect(), h = innerHeight;
   const m = tour.on ? 'tour' : a.bottom > 0 ? 'story' : b.top < h && b.bottom > 0 ? 'calc' : '';
-  togglePlan(a.bottom, h);
+  togglePlan(a.bottom, h); if (reel.on && m !== 'story' && !reel.el.paused) reel.el.pause();
   // розділ без 3D: саме час тихо доготувати те, що знадобиться калькулятору
   if (!m) { mode = m; if (live && S.live && !world.q.post && now - still.scroll > 350 && world.rich && world.rooms.ready) world.lights(false); return; }
   const fresh = m !== mode;
@@ -558,7 +597,7 @@ function boot(tier) {
   };
   const giveUp = () => { if (old) cv.remove(); else fail(); };
   if (old) { pace.swap = true; cv.classList.remove('is-live'); was.after(cv); }
-  try { w = new World(cv, pickQuality(tier, cv), reelHolds); w.props.set(house.props, house.spaces); } catch { giveUp(); return; }
+  try { w = new World(cv, pickQuality(tier, cv), reelBusy); w.props.set(house.props, house.spaces); } catch { giveUp(); return; }
   cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (cv === canvas) fail(); });
   const wait = () => {
     try {
@@ -572,10 +611,10 @@ function boot(tier) {
     world = w; canvas = cv; view.kind = ''; view.hi = view.lo = 0; view.scale = tuned || Math.min(devicePixelRatio || 1, w.q.dpr); tuned = 0; pace.gaps = []; pace.skip = 30; pace.swap = false; pace.n = 0; pace.calm = !!old;
     live = true; drawSign(); root.classList.add('has-3d'); size(); wake(); pillShow();
     // перший показ кожного етапу для відеокарти найдорожчий: проганяємо їх, поки на екрані ще ролик чи картинка
-    const on = () => { if (!old && S.cam) try { for (const T of [.995, .9, .75, .45]) w.render({ ...S, T, win: 0 }); w.render(S); } catch {} S.live = true; pace.skip = 30; requestAnimationFrame(() => requestAnimationFrame(() => cv.classList.add('is-live'))); if (reel.on) { reel.hand = 1; S.time = FILM.time + reel.el.currentTime; setTimeout(stopReel, 1000); } else if (!old && !reel.on && !reduced && !show.go && scrollY < innerHeight * .5 && !shared && !location.hash && !tour.on) reel.live = 0; };
+    const on = () => { if (!old && S.cam) try { for (const T of [.995, .9, .75, .45]) w.render({ ...S, T, win: 0 }); w.render(S); } catch {} S.live = true; pace.skip = 30; requestAnimationFrame(() => requestAnimationFrame(() => cv.classList.add('is-live'))); if (reel.on) { reel.hand = reel.t > OPEN ? 1 : 0; S.time = FILM.time + reel.el.currentTime; Object.assign(show, { v: 0, rest: 0 }); setTimeout(stopReel, 1000); } else if (!old && !reel.seen && !reduced && !show.go && scrollY < innerHeight * .5 && !shared && !location.hash && !tour.on) reel.live = 0; };
     if (old) { on(); setTimeout(() => { was.remove(); old.dispose(); }, 1200); return; }
     // дім уже можна показати, меблі ще в роботі. Поки людина не гортає, лишаємо картинку: на ній усе вже на місці
-    S.live = false; const t0 = performance.now(), reveal = () => { const wait = reelHolds(); if (wait || (!w.shown && scrollY < innerHeight * .5 && !tour.on && performance.now() - t0 < 9000)) requestAnimationFrame(reveal); else on(); };
+    S.live = false; const t0 = performance.now(), reveal = () => { const wait = reelBusy(); if (wait || (!w.shown && scrollY < innerHeight * .5 && !tour.on && performance.now() - t0 < 9000)) requestAnimationFrame(reveal); else on(); };
     reveal();
     mode = ''; pad.tabIndex = 0; pad.setAttribute('role', 'application'); pad.setAttribute('aria-label', 'Модель дому. Стрілки обертають її.');
   };
@@ -591,7 +630,7 @@ const top = $('#top'), TONES = [[story, 'scene'], [$('#deal'), 'light'], [calc, 
 function tone() { let t = 'scene'; for (const [e, v] of TONES) if (e.getBoundingClientRect().top <= 36) t = v; if (top.dataset.tone !== t) top.dataset.tone = t; }
 
 document.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-build]'); if (b) { e.preventDefault(); if (show.end || show.go) seek('rewind'); else { show.on = true; show.hold = 0; if (live && S.live) stopReel(); showUi(); } }
+  const b = e.target.closest('[data-build]'); if (b) { e.preventDefault(); seek('rewind'); }
   const j = e.target.closest('[data-jump]'); if (j) { e.preventDefault(); seek(j.dataset.jump); }
   const d = e.target.closest('[data-doc]'); if (d) $(`#${d.dataset.doc}`).showModal();
   const p = e.target.closest('[data-home]');
@@ -657,7 +696,12 @@ $('#again').addEventListener('click', () => { form.reset(); form.hidden = false;
 
 // ---------------------------------------------------------------- назва й колір компанії
 let brand = readBrand();
-function drawSign() { try { world?.poster(signArt(brand, { area: cfg.area, floors: cfg.floors, weeks: weeksText(house.est.pack.full.weeks) })); dirty = true; } catch {} }
+let tagsReady = false; setTimeout(() => { tagsReady = true; drawTagArt(); }, 3200); // вивіски з'являються на п'ятій секунді відео
+function drawTagArt() {
+  if (!reel.on || !tagsReady) return; const art = signArt(brand, { area: 142, floors: 1, weeks: weeksText(28) }), put2 = (e, w, h, y, sh) => { e.width = w; e.height = h; e.getContext('2d', { willReadFrequently: true }).drawImage(art, 0, y, 1024, sh, 0, 0, w, h); };
+  put2(tagEls.cabin, 768, 192, 0, 256); put2(tagEls.site, 640, 480, 256, 768); const N = house.name, H = N.p[1] + N.s[1] / 2, e = tagEls.snow, g = (e.width = 780, e.height = Math.round(780 * H / N.s[0]), e.getContext('2d', { willReadFrequently: true })), bh = 780 * N.s[1] / N.s[0]; g.fillStyle = '#17130f'; for (const x of [.12, .855]) g.fillRect(780 * x, bh * .8, 20, e.height); g.drawImage(art, 0, 0, 1024, 256, 0, 0, 780, bh);
+}
+function drawSign() { try { drawTagArt(); world?.poster(signArt(brand, { area: cfg.area, floors: cfg.floors, weeks: weeksText(house.est.pack.full.weeks) })); dirty = true; } catch {} }
 function setBrand(b) { brand = { ...brand, ...b }; paintBrand(brand); drawSign(); $('#own-link').value = linkFor(brand); wake(); }
 $('#own-colors').innerHTML = COLORS.map(([c, n]) => `<label><input type="radio" name="kolir" value="${c}"${c === brand.color ? ' checked' : ''}><span style="--c:#${c}"><em class="sr">${n}</em></span></label>`).join('');
 $('#own').addEventListener('input', (e) => { if (e.target.id === 'own-name') setBrand({ name: clean(e.target.value) || OWN }); else if (e.target.name === 'kolir') setBrand({ color: e.target.value }); $('#own-after').hidden = brand.name === OWN && brand.color === AMBER; });
@@ -677,9 +721,9 @@ if (shared) { trim.floor = +(shared[5] || 0); trim.wall = +(shared[6] || 0); for
 // ---------------------------------------------------------------- старт
 // після оновлення сторінка починається спочатку, зі вступу, а не з місця, де її лишили
 if (!location.hash) { history.scrollRestoration = 'manual'; if (scrollY) scrollTo({ top: 0, behavior: 'instant' }); }
-addEventListener('scroll', () => { if (reel.on && scrollY > innerHeight * .5) stopReel(); }, { passive: true });
+addEventListener('scroll', () => { if (scrollY > innerHeight * .35) ignite(); }, { passive: true });
 buildLine(); fillNumbers(); fillCalc(); tone(); size(); stepStory(0); togglePlan(story.getBoundingClientRect().bottom, innerHeight);
 requestAnimationFrame(frame);
-// комп'ютер: сцена займає відеокарту один раз, на нерухомому першому кадрі, і аж тоді рушає ролик. Телефон: навпаки, спершу ролик
-const begin = () => { if (reel.on && reel.tall && reelHolds() && reel.el.currentTime < .15 && performance.now() < 3200) return setTimeout(begin, 40); boot(new URLSearchParams(location.search).get('q')); if (reel.on && !reel.tall) setTimeout(() => { const p = reel.el.play(); p?.catch(() => stopReel()); }, 60); setTimeout(() => spare(() => priceHomes()), reel.on ? 9500 : 600); };
+// поки йде відео, сцену не чіпаємо: вона почне вантажитись у кінці або щойно людина піде далі
+const begin = () => { if (!reel.on) ignite(); setTimeout(() => spare(() => priceHomes()), reel.on ? 3600 : 900); };
 requestAnimationFrame(() => setTimeout(begin, 30));

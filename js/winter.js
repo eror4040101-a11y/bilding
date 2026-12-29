@@ -134,12 +134,12 @@ void main(){float n=texture(uNoise,vU*.23+vC.a*3.).r,a=smoothstep(1.,.05,length(
 /** Вивіска: рівний прямокутник із малюнком. uB: місце й поворот, uC: розмір і частина малюнка. */
 export const SIGN_VS = `
 uniform vec4 uB,uC; uniform vec4 uL; out vec3 vW; out vec3 vN; out vec2 vU; // uL: x своя висота появи (або -1), y світіння, z зсув уздовж щита
-void main(){vec2 k=vec2(gl_VertexID&1,gl_VertexID>>1);float c=cos(uB.w),s=sin(uB.w),x=(k.x-.5)*uC.x+uL.z,g=uL.x<0.?smoothstep(.030,.042,T_)*(1.-smoothstep(.895,.905,T_)):step(.02,uL.x);
+void main(){vec2 k=vec2(gl_VertexID&1,gl_VertexID>>1);float c=cos(uB.w),s=sin(uB.w),x=(k.x-.5)*uC.x+uL.z,g=uL.x<0.?smoothstep(.030,.042,T_)*(1.-smoothstep(uL.y-.012,uL.y,T_)):step(.02,uL.x);
   vN=vec3(s,0.,c);vW=uB.xyz+vec3(x*c,(k.y-.5)*uC.y*g,-x*s)+vN*(.036+uL.w);if(uL.x>=0.) vW.y-=(1.-uL.x)*(1.-uL.x)*2.2;vU=vec2(k.x,mix(uC.w,uC.z,k.y));gl_Position=g<.02?vec4(2.,2.,2.,1.):uVP*vec4(vW,1.);}`;
 export const SIGN_FS = `
 in vec3 vW; in vec3 vN; in vec2 vU; out vec4 o; uniform sampler2D uTex; uniform vec4 uL;
 void main(){if(vW.y<.02) discard;vec3 a=pow(texture(uTex,vU).rgb,vec3(2.2)),V=normalize(uCam.xyz-vW),N=normalize(vN);if(dot(N,V)<0.) a=vec3(.35);vec4 h=vec4(0.,99.,9.,9.);
-  o=vec4(tone(applyFog(lit(gather(vW,N,0.),h,a*.92,vW,N,V,.55,.04,1.,.12)+a*uL.y*NIGHT,vW)),1.);}`;
+  o=vec4(tone(applyFog(lit(gather(vW,N,0.),h,a*.92,vW,N,V,.55,.04,1.,.12)+a*max(uL.y,0.)*step(0.,uL.x)*NIGHT,vW)),1.);}`;
 
 // ---------------------------------------------------------------- пласт снігу
 /** Сітка снігу для дому: x, y, z, до чого належить, зсув на повну товщину, нормаль. */

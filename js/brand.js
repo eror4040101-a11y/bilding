@@ -23,7 +23,7 @@ export const linkFor = ({ name, color }) => { const u = new URL(location.href); 
 
 /** Малюнок для вивісок: зверху довга на побутівку, знизу щит біля ділянки. */
 export function signArt({ name, color }, home) {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 1024; const g = c.getContext('2d'), F = "'Finlandica Seven', 'Finlandica', 'Segoe UI', sans-serif", accent = '#' + color, on = inkOn(color);
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 1024; const g = c.getContext('2d', { willReadFrequently: true }), F = "'Finlandica Seven', 'Finlandica', 'Segoe UI', sans-serif", accent = '#' + color, on = inkOn(color);
   const mark = (x, y, s, col) => { g.save(); g.translate(x, y); g.scale(s / 24, s / 24); g.fillStyle = col; g.fill(new Path2D('M3 21V11l9-8 9 8v10h-6.4v-6.6H9.4V21z')); g.restore(); };
   const fit = (t, max, size, w = 700) => { let s = size; do { g.font = `${w} ${s}px ${F}`; if (g.measureText(t).width <= max) break; s -= 4; } while (s > 26); return s; };
   g.textBaseline = 'middle'; g.fillStyle = accent; g.fillRect(0, 0, 1024, 256);

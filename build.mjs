@@ -12,6 +12,6 @@ const put = (h, re, s) => { if (!re.test(h)) throw new Error('Немає міт�
 let h = readFileSync('index.html', 'utf8'); // скрипт стартує після першого кадру: спершу людина бачить дім і заголовок, а тоді рахуємо 3D
 h = put(h, /<style id="css">[\s\S]*?<\/style>/, `<style id="css">${css}</style>`);
 h = put(h, /<script type="text\/plain" id="forge">[\s\S]*?<\/script>/, `<script type="text/plain" id="forge">${forge}</script>`);
-h = put(h, /<script type="module" id="js">[\s\S]*?<\/script>/, `<script type="module" id="js">requestAnimationFrame(()=>setTimeout(()=>{${js}}));</script>`);
+h = put(h, /<script type="module" id="js">[\s\S]*?<\/script>/, `<script type="module" id="js">(()=>{let d=0;const go=()=>{if(d)return;d=1;setTimeout(()=>{${js}})},v=document.getElementById('film');if(v&&v.src&&!(v.currentTime>0)){v.addEventListener('timeupdate',go,{once:true});v.addEventListener('playing',()=>setTimeout(go,60),{once:true});setTimeout(go,1400)}else requestAnimationFrame(go)})();</script>`);
 writeFileSync('index.html', h);
 console.log(`index.html ${(h.length / 1024).toFixed(0)} КБ`);

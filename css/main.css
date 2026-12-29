@@ -59,16 +59,21 @@ ul, ol { list-style: none; padding: 0; }
 .still.is-on { opacity: 1; }
 .film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity .6s; pointer-events: none; }
 .film.is-off { opacity: 0; }
+.tags { position: absolute; inset: 0; overflow: hidden; pointer-events: none; } .tags canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; } #tag-snow { filter: brightness(.86); }
 .cut { position: absolute; inset: 0; background: var(--night); opacity: 0; pointer-events: none; } .cut.is-on { animation: flash .8s ease-out; }
 .scene { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .9s; }
 .scene.is-live { opacity: 1; }
 .veil { position: absolute; inset: 0; opacity: var(--veil, 1); background: linear-gradient(80deg, rgba(8, 12, 18, .78) 4%, rgba(8, 12, 18, .5) 30%, rgba(8, 12, 18, 0) 58%); }
+
+/* перші три секунди нижні розділи ще не малюємо: усі сили на відео */
+.is-fresh main > section:not(.story), .is-fresh .foot { content-visibility: hidden; contain-intrinsic-size: auto 100vh; }
 
 /* ---------------------------------------------------------------- історія */
 main { position: relative; z-index: 1; }
 .story { position: relative; height: 100vh; height: 100svh; color: #fff; }
 .story__pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
 .hero, .act, .rewind, .finale { position: absolute; left: var(--gap); opacity: 0; visibility: hidden; transition: opacity .3s, transform .5s var(--ease), visibility 0s .3s; }
+.act { transition: opacity .13s, transform .3s var(--ease), visibility 0s .13s; }
 .hero.is-on, .act.is-on, .rewind.is-on, .finale.is-on { opacity: 1; visibility: visible; transform: none; transition: opacity .35s, transform .6s var(--ease), visibility 0s; }
 .hero { bottom: calc(var(--plan) + clamp(28px, 7vh, 84px)); max-width: min(46rem, 52vw); transform: translateY(-28px); }
 .hero h1 { font-size: clamp(3.4rem, 8.2vw, 8.6rem); line-height: .9; letter-spacing: -.035em; }

@@ -574,11 +574,11 @@ function siteWorks(k, { S, L, d, q }) {
   k.box(bx + 1.215, 1.35, bz + 1.7, .03, 2, .85, M.DARK, .02, .034, { out: .905 }); k.box(bx + 1.215, 1.85, bz - .8, .03, .9, 1.3, M.STEEL, .02, .034, { out: .905 });
   for (const z of [-2.4, 2.4]) k.box(bx, .13, bz + z, 2.2, .26, .3, M.CONC, .008, .016, { out: .905 });
   // вивіски компанії: на даху побутівки й щит біля в'їзду
-  const board = (x, y, z, yaw, w, h, v, foot) => {
-    const c = Math.cos(yaw), s = Math.sin(yaw), o = { yaw, out: .905, rnd: .5 }; k.box(x, y, z, w + .06, h + .06, .06, M.DARK, .026, .034, o);
-    for (const u of [-w * .36, w * .36]) k.box(x + u * c - .06 * s, (foot + y + h * .3) / 2, z - u * s - .06 * c, .07, y + h * .3 - foot, .07, M.PINE, .022, .03, o); k.signs.push({ p: [x, y, z], yaw, s: [w, h], v });
+  const board = (x, y, z, yaw, w, h, v, foot, out) => {
+    const c = Math.cos(yaw), s = Math.sin(yaw), o = { yaw, out, rnd: .5 }; k.box(x, y, z, w + .06, h + .06, .06, M.DARK, .026, .034, o);
+    for (const u of [-w * .36, w * .36]) k.box(x + u * c - .06 * s, (foot + y + h * .3) / 2, z - u * s - .06 * c, .07, y + h * .3 - foot, .07, M.PINE, .022, .03, o); k.signs.push({ p: [x, y, z], yaw, s: [w, h], v, out });
   };
-  k.signs = []; board(bx + .1, 3.42, bz + .4, .62, 4.8, 1.2, [0, .25], 2.74); board(-S / 2 - 3.9, 1.75, L / 2 - 3.6, .60, 2.3, 1.725, [.25, 1], 0);
+  k.signs = []; board(bx + .1, 3.42, bz + .4, .62, 4.8, 1.2, [0, .25], 2.74, .252); board(-S / 2 - 3.6, 1.75, L / 2 - 1.7, .60, 2.3, 1.725, [.25, 1], 0, .69); // щит на побутівці знімають перед кладкою, щит біля в'їзду разом із риштуванням
 }
 
 // ---------------------------------------------------------------- тераса, доріжка, риштування
