@@ -138,10 +138,11 @@ export function makeTour(env) {
     } else if (z <= 1) { if (t.piv) t.tpiv = env.fit(t.az, t.el, t.lift, frameBox()).o; } else if (t.piv) t.tpiv = mix3(env.fit(t.az, t.el, t.lift, frameBox()).o, t.tpiv || t.piv, (z - 1) / (t.tzoom - 1 || 1));
     t.tzoom = z;
   }
-  function look(dx, dy) {
+  /** touch: ведуть пальцем. Екран телефона вузький, тож той самий рух повертає вдвічі далі, ніж мишка. */
+  function look(dx, dy, touch) {
     if (t.mode === 'orbit') { t.taz -= dx * .0052; t.tel = clamp(t.tel + dy * .0042, .02, 1.4); return; }
     if (t.path) t.path.free = true;
-    const k = t.cam.fov * PI / 180 / view.h * 1.15; t.tyaw += dx * k; t.tpitch = clamp(t.tpitch + dy * k, -1.35, 1.35);
+    const k = t.cam.fov * PI / 180 / view.h * 1.15; t.tyaw += dx * k * (touch ? 2.1 : 1); t.tpitch = clamp(t.tpitch + dy * k * (touch ? 1.4 : 1), -1.35, 1.35);
   }
   const pts = new Map(); let gap = 0, moved = 0, tap = null, hover = null;
   const lens = () => { const [a, b] = [...pts.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
@@ -153,7 +154,7 @@ export function makeTour(env) {
     const p = pts.get(e.pointerId); env.wake();
     if (!p) { hover = e.pointerType === 'mouse' && !e.target.closest('button') ? [e.clientX, e.clientY] : null; return; }
     const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; moved += Math.abs(dx) + Math.abs(dy); hover = null;
-    if (pts.size === 1) { if (moved > 5) look(dx, dy); } else if (pts.size === 2) { const g = lens(), v = [...pts.values()]; zoom(Math.log(g / gap) * (t.mode === 'walk' ? 2 : 3.4), (v[0][0] + v[1][0]) / 2, (v[0][1] + v[1][1]) / 2); gap = g; moved = 99; }
+    if (pts.size === 1) { if (moved > 5) look(dx, dy, e.pointerType !== 'mouse'); } else if (pts.size === 2) { const g = lens(), v = [...pts.values()]; zoom(Math.log(g / gap) * (t.mode === 'walk' ? 2 : 3.4), (v[0][0] + v[1][0]) / 2, (v[0][1] + v[1][1]) / 2); gap = g; moved = 99; }
   });
   const lift = (e) => {
     if (!pts.delete(e.pointerId)) return; if (!pts.size) el.classList.remove('is-drag'); env.wake();
