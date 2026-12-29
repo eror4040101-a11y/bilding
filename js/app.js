@@ -348,7 +348,7 @@ function pin(e, c, b, g, y0) { // b: місце, поворот, розмір; g
 }
 function drawTags(s, f) {
   const c = inFrame(() => (reel.t < OPEN ? filmFrame(reel.t * FILM.len / OPEN) : frameCam(track(sp), sp > FLY.at ? FLY.D : 0))); S.ex = 0; const T = S.T, [cab, gr] = house.signs, N = house.name;
-  for (const [e, b] of [[tagEls.cabin, cab], [tagEls.site, gr]]) { const g = smooth(.029, .035, T) * (1 - smooth(b.out - .012, b.out, T)); if (g < .02 || s.id === 'hero') e.hidden = true; else { pin(e, c, b, g); e.style.filter = `brightness(${(S.day < 1 ? mix(.93, 1, S.day) : mix(1, .8, S.day - 1)).toFixed(2)})`; } }
+  for (const [e, b] of [[tagEls.cabin, cab], [tagEls.site, gr]]) { const g = smooth(.029, .035, T) * (1 - smooth(b.out - .012, b.out, T)); if (g < .02 || s.id === 'hero' || (s.id === 'rewind' && f < .9)) e.hidden = true; else pin(e, c, b, g); }
   const snow = brand.name === OWN ? 0 : s.id === 'hero' ? smooth(OPEN - 1.1, OPEN - .35, reel.t) : s.id === 'rewind' ? 1 - smooth(.02, .14, f) : 0;
   if (snow < .02) tagEls.snow.hidden = true; else pin(tagEls.snow, c, N, snow, N.p[1] + N.s[1] / 2);
 }
@@ -359,7 +359,7 @@ function hud(s, dt) {
   const w = weeksAt(S.T), total = house.est.pack.full.weeks, lit = Math.floor(w + .5);
   put(liveEl.week, String(clamp(Math.ceil(w - .01), 1, total))); put(liveEl.word, `з\u00a0${total}`);
   if (s.id === 'walls') put(liveEl.blocks, num(laidAt(S.T, house.q.blocks)));
-  if (lit !== line.lit) { line.cells.forEach((c, i) => c.classList.toggle('is-lit', i < lit)); line.lit = lit; }
+  if (lit !== line.lit && !(s.id === 'rewind' && f > .25 && f < .8 && lit)) { // під час перемотки смужка гасне двома кроками, а не двадцятьма вісьмома line.cells.forEach((c, i) => c.classList.toggle('is-lit', i < lit)); line.lit = lit; }
   const now = ST[s.id] ? s.id : S.T >= 1 ? 'keys' : '';
   if (now !== line.now) { line.btn.forEach((b) => { const y = b.dataset.jump === now; b.classList.toggle('is-now', y); y ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'); }); line.now = now; }
   const paid = paidAt(S.T);
@@ -699,7 +699,7 @@ let brand = readBrand();
 let tagsReady = false; setTimeout(() => { tagsReady = true; drawTagArt(); }, 3200); // вивіски з'являються на п'ятій секунді відео
 function drawTagArt() {
   if (!reel.on || !tagsReady) return; const art = signArt(brand, { area: 142, floors: 1, weeks: weeksText(28) }), put2 = (e, w, h, y, sh) => { e.width = w; e.height = h; e.getContext('2d', { willReadFrequently: true }).drawImage(art, 0, y, 1024, sh, 0, 0, w, h); };
-  put2(tagEls.cabin, 768, 192, 0, 256); put2(tagEls.site, 640, 480, 256, 768); const N = house.name, H = N.p[1] + N.s[1] / 2, e = tagEls.snow, g = (e.width = 780, e.height = Math.round(780 * H / N.s[0]), e.getContext('2d', { willReadFrequently: true })), bh = 780 * N.s[1] / N.s[0]; g.fillStyle = '#17130f'; for (const x of [.12, .855]) g.fillRect(780 * x, bh * .8, 20, e.height); g.drawImage(art, 0, 0, 1024, 256, 0, 0, 780, bh);
+  put2(tagEls.cabin, 768, 192, 0, 256); put2(tagEls.site, 640, 480, 256, 768); const N = house.name, H = N.p[1] + N.s[1] / 2, e = tagEls.snow, g = (e.width = 780, e.height = Math.round(780 * H / N.s[0]), e.getContext('2d', { willReadFrequently: true })), bh = 780 * N.s[1] / N.s[0]; g.fillStyle = '#17130f'; for (const x of [.12, .855]) g.fillRect(780 * x, bh * .8, 20, e.height); g.drawImage(art, 0, 0, 1024, 256, 0, 0, 780, bh); g.fillStyle = 'rgba(12,18,32,.16)'; g.fillRect(0, 0, 780, bh);
 }
 function drawSign() { try { drawTagArt(); world?.poster(signArt(brand, { area: cfg.area, floors: cfg.floors, weeks: weeksText(house.est.pack.full.weeks) })); dirty = true; } catch {} }
 function setBrand(b) { brand = { ...brand, ...b }; paintBrand(brand); drawSign(); $('#own-link').value = linkFor(brand); wake(); }

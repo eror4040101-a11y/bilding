@@ -59,7 +59,7 @@ ul, ol { list-style: none; padding: 0; }
 .still.is-on { opacity: 1; }
 .film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity .6s; pointer-events: none; }
 .film.is-off { opacity: 0; }
-.tags { position: absolute; inset: 0; overflow: hidden; pointer-events: none; } .tags canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; } #tag-snow { filter: brightness(.86); }
+.tags { position: absolute; inset: 0; overflow: hidden; pointer-events: none; } .tags canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .cut { position: absolute; inset: 0; background: var(--night); opacity: 0; pointer-events: none; } .cut.is-on { animation: flash .8s ease-out; }
 .scene { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .9s; }
 .scene.is-live { opacity: 1; }
@@ -117,7 +117,7 @@ main { position: relative; z-index: 1; }
 .plan__line button { display: block; width: 100%; padding: 6px 0 2px; color: #aeb6bd; font-size: .9375rem; line-height: 1.2; transition: color .2s; }
 .plan__line button.is-now { color: #fff; }
 .cells { display: flex; gap: 3px; margin-bottom: 7px; }
-.cells i { flex: 1; height: 20px; border-radius: 2px; background: #343a41; transition: background .25s; }
+.cells i { flex: 1; height: 20px; border-radius: 2px; background: #343a41; }
 .cells i.is-lit { background: var(--light); }
 .plan__paid { min-width: 15.5rem; text-align: right; white-space: nowrap; color: #c4cad0; }
 .plan__paid b { color: #fff; font-weight: 600; }
